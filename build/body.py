@@ -71,10 +71,15 @@ def run(g):
     rand=np.intersect1d(np.unique(vi[T3[hd]]),np.unique(vi[T3[~hd]]));fast=ss(.002,.034,cKDTree(V[rand]).query(V)[0])
     for k,o in FO.items():DV[k]=warp(**{a:b*(q_ if a in('es','et','jw','cq','mh') else 1) for a,b in o.items()})*np.where(np.arange(len(V))<13380,fast,1)[:,None]
     N=np.zeros_like(V);N[d.ub]=d.BN;inv=np.full(len(V),-1);inv[d.ub]=np.arange(len(d.ub))
+    import trimesh
+    from export import HEMI
+    t_=trimesh.Trimesh(d.BV,d.BF,process=False);N_=d.BN;a_=np.where(np.abs(N_[:,1:2])<.9,[[0,1.,0]],[[1.,0,0]]);u_=np.cross(a_,N_);u_/=np.linalg.norm(u_,axis=1,keepdims=True)+1e-9;w_=np.cross(N_,u_);AO_=np.zeros(len(d.BV))
+    for h_ in HEMI:AO_+=~t_.ray.intersects_any(d.BV+N_*.002,u_*h_[0]+w_*h_[1]+N_*h_[2])*h_[2]
+    AO_=np.clip(AO_/HEMI[:,2].sum()*1.1,0,1)
     for nm,k in(('body',~hd),('head',hd)):
         f,a=compact(T3[k],np.arange(len(vi)));vv=vi[a];q=uvv[a].copy()
         if nm=='head':q=(q-[X0,Y0])/[X1-X0,Y1-Y0]
-        o,w=topw(W[vv]);B_.put(nm+'.p',V[vv],'<f4');B_.put(nm+'.n',np.round(N[vv]*127),'i1');B_.put(nm+'.uv',q,'<f4');B_.put(nm+'.i',f,'<u2');B_.put(nm+'.j',o,'u1');B_.put(nm+'.w',w,'u1');B_.put(nm+'.src',inv[vv],'<u2')
+        o,w=topw(W[vv]);B_.put(nm+'.ao',np.round(AO_[inv[vv]]*255),'u1');B_.put(nm+'.p',V[vv],'<f4');B_.put(nm+'.n',np.round(N[vv]*127),'i1');B_.put(nm+'.uv',q,'<f4');B_.put(nm+'.i',f,'<u2');B_.put(nm+'.j',o,'u1');B_.put(nm+'.w',w,'u1');B_.put(nm+'.src',inv[vv],'<u2')
         if nm=='head':
             HF,Hv,Hq=f,vv,q
             for k2,dv in DV.items():
