@@ -2,7 +2,7 @@ import sys,json,struct,os,traceback
 from multiprocessing import get_context
 from catalog import *
 import trimesh
-OUT='/home/claude/dmu/public/assets/';SLOT=['main','trim','sheer','metal','sole']
+OUT='/home/claude/dmu/public/assets/';SLOT=['main','trim','sheer','metal','sole','tryck']
 RD=np.array([[np.cos(a)*np.cos(e),np.sin(e),np.sin(a)*np.cos(e)] for e in(0,.5) for a in np.arange(8)/8*2*np.pi])
 def pack(P,N,gap,edg,loose,uv,W_,parts,extra,f):
     n=len(P);o=np.argsort(-W_,1)[:,:4];w=np.take_along_axis(W_,o,1);w/=w.sum(1,keepdims=True)+1e-12;w=np.floor(w*255+.5);w[:,0]+=255-w.sum(1);o=np.where(w>0,o,0)
@@ -66,6 +66,10 @@ if __name__=='__main__':
             else:
                 tot+=s;nv+=n
                 pass
+    for i,c in enumerate(C): # vilka plagg som har plats för tryck
+        with open(f"{OUT}k/f{c.get('geo',i)}.bin",'rb') as b:
+            q=struct.unpack('<II',b.read(8))
+            if any(x[0]==5 for x in json.loads(b.read(q[0]))['p']):c['tr']=1
     for i,c in enumerate(C): # stora kjolar märks, så att datorn inte sätter jacka på dem
         if c['cat'] in('dress','skirt'):
             b=open(f"{OUT}k/f{c.get('geo',i)}.bin",'rb');q=struct.unpack('<II',b.read(8))

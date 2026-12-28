@@ -62,3 +62,5 @@ body.wait .panel::after{content:"";position:absolute;left:0;top:0;height:3px;wid
 @media(max-width:480px){.btn.sm{padding:0 13px}.timer{min-width:66px;padding:0 8px}}
 @media(max-height:520px) and (orientation:landscape){.panel{width:46vw;top:8px;right:8px;bottom:8px;left:auto;height:auto;border-radius:20px}.top{right:47vw}#medal{left:27vw;--d:78px}#medal[data-v=stor]{left:50%}#medal[data-v=show],#medal[data-v=podium]{left:50%;--d:64px}.klar{right:calc(46vw + 18px);bottom:8px}.tabs{display:flex}.grid{grid-template-columns:repeat(3,1fr)}.tools{bottom:8px;left:10px;flex-direction:row}.menu,.res{left:12px;transform:none;top:8px;bottom:8px;max-height:none;width:46vw;align-content:start}.menu h1{font-size:36px}.themes{top:auto;bottom:10px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.emo{font-size:34px;line-height:1;height:46px;display:grid;place-items:center}.subs .bi .emo+span{white-space:nowrap}.pic.tom{background:#f4e6e2}

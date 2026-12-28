@@ -35,6 +35,7 @@ export const PATTERNS = {
   stripes: ['Ränder', (g, n, a, b) => { g.fillStyle = b; for (let i = 0; i < 12; i++) g.fillRect(0, i * n / 12, n, n / 26); }],
   vstripes: ['Kritstreck', (g, n, a, b) => { g.fillStyle = b; g.globalAlpha = .85; for (let i = 0; i < 8; i++) g.fillRect(i * n / 8, 0, n / 90, n); }],
   wide: ['Breda ränder', (g, n, a, b) => { g.fillStyle = b; for (let i = 0; i < 3; i++) g.fillRect(0, i * n / 3, n, n / 6); }],
+  vwide: ['Lagränder', (g, n, a, b) => { g.fillStyle = b; for (let i = 0; i < 4; i++) g.fillRect(i * n / 4, 0, n / 8, n); }],
   gingham: ['Bomullsrutor', (g, n, a, b) => { g.fillStyle = b; g.globalAlpha = .5; const k = n / 12; for (let i = 0; i < 12; i += 2) { g.fillRect(i * k, 0, k, n); g.fillRect(0, i * k, n, k); } }],
   tartan: ['Skotskrutigt', (g, n, a, b) => { const L = [[.0, .16, b, .55], [.25, .16, b, .55], [.50, .02, '#f2d27a', .8], [.60, .05, '#f7f3ea', .55], [.70, .05, b, .8], [.82, .02, '#f2d27a', .6]]; for (const [p, w, c, al] of L) { g.fillStyle = c; g.globalAlpha = al * .72; g.fillRect(p * n, 0, w * n, n); g.fillRect(0, p * n, n, w * n); } g.globalAlpha = .10; g.fillStyle = '#000'; for (let i = 0; i < n; i += 4) for (let j = (i / 4 % 2) * 2; j < n; j += 4) g.fillRect(i, j, 2, 2); }],
   dots: ['Prickar', (g, n, a, b) => { g.fillStyle = b; const k = n / 6; for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) { g.beginPath(); g.arc((i + (j % 2) / 2 + .25) * k, j * k, k * .2, 0, P2); g.fill(); if (i === 5 && j % 2) { g.beginPath(); g.arc(-.25 * k, j * k, k * .2, 0, P2); g.fill(); } } }],
@@ -91,7 +92,7 @@ float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(
 export function fabricMaterial(o) {
   const f = FAB[o.fab] ?? FAB.cotton, m = new T.MeshPhysicalMaterial({ side: T.DoubleSide, roughness: f.r, metalness: f.me ?? 0, color: 0xffffff });
   const n = normalFor(f.n), t = n.clone(); t.repeat.set(n.userData.rep, n.userData.rep); t.needsUpdate = true; m.normalMap = t; m.normalScale.setScalar(f.ns);
-  if (o.pat && o.pat !== 'ombre') m.map = patternTex(o.pat, o.col, o.pc); else m.color.set(o.col);
+  if (o.print) { m.map = o.print; m.transparent = true; m.alphaTest = .02; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -4; m.polygonOffsetUnits = -8; } else if (o.pat && o.pat !== 'ombre') m.map = patternTex(o.pat, o.col, o.pc); else m.color.set(o.col);
   if (f.cc) { m.clearcoat = f.cc; m.clearcoatRoughness = f.r * .5; } if (f.sh) { m.sheen = f.sh > 1 ? 1 : f.sh; m.sheenRoughness = f.vel ? .38 : .6; m.sheenColor.set(o.col).lerp(new T.Color(1, 1, 1), f.vel ? .25 : .3).multiplyScalar(f.vel ? 1 : .6); if (f.vel) m.color.multiplyScalar(.75); }
   if (f.sat) { m.anisotropy = .55 * f.sat; m.anisotropyRotation = 0; m.specularIntensity = 1; m.sheen = .5; m.sheenRoughness = .3; m.sheenColor.set(o.col).lerp(new T.Color(1, 1, 1), .35).multiplyScalar(.6); }
   if (f.glass) { m.transparent = true; m.opacity = .42; m.envMapIntensity = 2; m.iridescence = .6; m.depthWrite = true; } if (f.a) { m.transparent = true; m.opacity = f.a; m.side = T.FrontSide; }

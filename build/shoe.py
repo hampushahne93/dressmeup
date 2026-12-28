@@ -84,7 +84,7 @@ def shoe(d,kind='pump',h=.0,plat=0.,hk='stil',toe='round',ext=0.,top=None,shaft=
         for (ty,q,w) in strap:
             n=26;pts=[]
             if ty=='ankle':
-                c=d.J['foot_'+s]+[0,q,.0];V=d.TV if 0 else d.BV;bb=V[(np.abs(V[:,1]-c[1])<.012)&(V[:,0]*c[0]>0)];cc=bb.mean(0);a=np.arange(n)/n*2*np.pi;r=np.array([np.max((bb-cc)[:,[0,2]]@np.array([np.sin(z),np.cos(z)])) for z in a])+.002;pts=np.stack([cc[0]+np.sin(a)*r,np.full(n,c[1]),cc[2]+np.cos(a)*r],1);nn=np.stack([np.sin(a),0*a,np.cos(a)],1);V,F=tube(pts,w/2,8,True,.3,nn);src=d.BW[cKDTree(d.BV).query(V)[1]]
+                c=d.J['foot_'+s]+[0,q,.0];V=d.TV if 0 else d.BV;bb=next(z for z in(V[(np.abs(V[:,1]-c[1])<e)&(V[:,0]*c[0]>0)] for e in(.012,.020,.032,.06)) if len(z)>9);cc=bb.mean(0);a=np.arange(n)/n*2*np.pi;r=np.array([np.max((bb-cc)[:,[0,2]]@np.array([np.sin(z),np.cos(z)])) for z in a])+.002;pts=np.stack([cc[0]+np.sin(a)*r,np.full(n,c[1]),cc[2]+np.cos(a)*r],1);nn=np.stack([np.sin(a),0*a,np.cos(a)],1);V,F=tube(pts,w/2,8,True,.3,nn);src=d.BW[cKDTree(d.BV).query(V)[1]]
             else:
                 a=np.linspace(-.12,np.pi+.12,n);fz=I['z0']+(I['z1']-I['z0'])*q;k=np.argmin(np.abs(full.V[:900,2]-fz));z=full.V[k,2];rr=full.V[np.abs(full.V[:,2]-z)<1e-6];cc=np.array([rr[:,0].mean(),0,z]);aa=np.arctan2(rr[:,1]-.012,rr[:,0]-cc[0]);o=np.argsort(aa);rd=np.hypot(rr[:,0]-cc[0],rr[:,1]-.012);r=np.interp(a,aa[o],rd[o])+.0015
                 pts=np.stack([cc[0]+np.cos(a)*r,.012+np.sin(a)*r,np.full(n,z)+np.sin(a)*(-.016 if ty=='bar' else 0)],1);nn=np.stack([np.cos(a),np.sin(a),0*a],1);V,F=tube(pts,w/2,8,False,.28,nn);zb=d.J['ball_'+s][2];wb=ss(zb-.018,zb+.018,V[:,2]);src=np.zeros((len(V),len(BONES)));src[:,LEG[s][3]]=wb;src[:,LEG[s][2]]=1-wb

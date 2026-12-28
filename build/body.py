@@ -35,10 +35,7 @@ def run(g):
         for n,w in L:q.t(n,w)
         r=Human(g);return (q.V-r.V)*d.sc
     x='female' if fem else 'male';m='macrodetails/';U='expression/units/caucasian/';lr=lambda n,w:[(n.replace('@','l'),w),(n.replace('@','r'),w)]
-    MO=dict(blink=[(U+'eye-left-closure',1),(U+'eye-right-closure',1)],smile=[(U+'mouth-corner-puller',.55)],
-     a=[(m+f'caucasian-{x}-young',-.85),(m+f'asian-{x}-young',.85)],b=[(m+f'caucasian-{x}-young',-.85),(m+f'african-{x}-young',.85),('mouth/mouth-upperlip-volume-incr',.3)],
-     c=[('head/head-round',.8),('nose/nose-scale-horiz-decr',.4),('nose/nose-point-up',.5),('chin/chin-height-decr',.4),('mouth/mouth-scale-horiz-decr',.3)]+lr('eyes/@-eye-scale-incr',.5)+lr('cheek/@-cheek-volume-incr',.6),
-     d=[('head/head-diamond',.6),('chin/chin-triangle',.4),('nose/nose-hump-incr',.25),('mouth/mouth-scale-horiz-incr',.45),('mouth/mouth-lowerlip-volume-incr',.4)]+lr('cheek/@-cheek-bones-incr',.7)+lr('eyes/@-eye-corner2-up',.6))
+    MO=dict(blink=[(U+'eye-left-closure',1),(U+'eye-right-closure',1)],smile=[(U+'mouth-corner-puller',.55)])
     print([k for k in T if 'caucasian' in k and ('mouth' in k or 'eye-left' in k) and k.endswith('index')][:30]) if fem else 0
     eye=V[np.unique(h.faces('helper-l-eye')[0])].mean(0);top=V[d.ub][:,1].max()
     face=ss(-.055,.0,V[:,2]-eye[2]+.0)*(1-ss(eye[1]+.05,eye[1]+.075,V[:,1]))*ss(d.J['head'][1]-.09,d.J['head'][1]-.03,V[:,1]);DV={}
@@ -46,10 +43,33 @@ def run(g):
     hs=np.unique(d.bf);hs=hs[(V[hs][:,1]>d.J['neck_01'][1]+.05)&(face[hs]<.05)&(W[hs][:,ARM].sum(1)<.01)];Ah=np.c_[V[hs],np.ones(len(hs))];Aa=np.c_[V,np.ones(len(V))]
     for k,L in MO.items():
         q=var(L)
-        if k in 'abcd':q=q-Aa@np.linalg.lstsq(Ah,q[hs],rcond=None)[0]
         DV[k]=q*face[:,None]
+    # ansiktsformer: mjuka deformationer av käke, kinder, haka, ögon, näsa och mun
+    hb=V[d.ub][d.BW[:,BONES.index('head')]>.5];nt=hb[np.argmax(hb[:,2])];ez=hb[np.argmax(hb[:,0])][2];ym_=nt[1]-.036
+    Mk=ss(ez+.006,ez+.050,V[:,2])*(1-ss(eye[1]+.030,eye[1]+.058,V[:,1]))*ss(.25,.8,W[:,BONES.index('head')])
+    lo=hb[(np.abs(hb[:,0])<.004)&(hb[:,2]>nt[2]-.045)][:,1].min();LY=eye[1]-lo;print(g,'öga till haka',LY,'öga',eye,'nos',nt)
+    def warp(cw=0,jw=0,cq=0,ch=0,es=0,ex=0,et=0,ey=0,nw=0,nl=0,nz=0,mw=0,mh=0,mu=0,br=0,bt=0,cz=0):
+        P=V.copy();x,y,z=P.T;sg=np.sign(x);ax=np.abs(x);u=(eye[1]-y)/LY;D_=np.zeros_like(P) # u: 0 vid ögat, 1 vid hakan
+        D_[:,0]+=x*(cw*np.exp(-((u-.34)/.26)**2)+jw*np.exp(-((u-.74)/.24)**2)*ss(.012,.045,ax)+cq*np.exp(-((u-.98)/.20)**2))
+        D_[:,1]-=ch*ss(.66,1.0,u);D_[:,2]+=cz*np.exp(-(((ax-.045)/.022)**2+((u-.38)/.20)**2))
+        dx=ax-eye[0];dy=y-eye[1];r=np.hypot(dx,dy*1.1);k=1-ss(.022,.043,r);k=k*ss(.0,.008,ax);D_[:,0]+=sg*k*(dx*es+ex-et*dy);D_[:,1]+=k*(dy*es+et*dx+ey);D_[:,2]+=k*(z-eye[2])*es
+        b=np.exp(-((dy-.031)/.011)**4)*np.exp(-(dx/.034)**4);D_[:,1]+=b*(br+bt*dx)
+        n=np.exp(-(ax/.021)**4)*np.exp(-((y-(nt[1]+.002))/.017)**4)*ss(nt[2]-.036,nt[2]-.012,z);D_[:,0]+=n*x*nw;D_[:,2]+=n*nz;D_[:,1]-=nl*np.exp(-(ax/.024)**4)*np.exp(-((y-nt[1])/.019)**4)*ss(nt[2]-.036,nt[2]-.016,z)
+        o=np.exp(-(ax/.040)**6)*np.exp(-((y-ym_)/.0165)**4)*ss(nt[2]-.055,nt[2]-.035,z);D_[:,0]+=o*x*mw;D_[:,1]+=o*((y-ym_)*mh+mu*ss(.010,.026,ax));D_[:,2]+=o*mh*.0035*(1-ss(.012,.026,ax))
+        return D_*Mk[:,None]
+    q_=1 if fem else .62
+    FO=dict(a=dict(cw=.12,jw=.25,cq=.16,ch=-.006,es=.04,nl=-.0005,nw=.04,mw=-.08,mh=.12,cz=.004,br=.002),
+     b=dict(cw=.05,jw=.14,cq=.20,ch=.002,es=-.02,ex=.0018,nw=.38,nl=.001,nz=-.002,mw=.14,mh=.40,cz=.003,br=.002),
+     c=dict(cw=.08,jw=.10,cq=-.05,ch=-.007,es=.15,ex=.0015,ey=-.002,nw=-.12,nl=-.001,nz=-.002,mw=-.20,mh=.10,mu=.0012,br=.003,cz=.004),
+     d=dict(cw=.03,jw=.33,cq=.50,ch=.004,es=-.06,nw=.10,nl=.002,mw=.16,mh=.04,br=-.0025,cz=.002),
+     e=dict(cw=-.09,jw=.02,cq=.12,ch=.012,es=-.05,nl=.004,nw=-.08,nz=.001,mw=-.02,mh=.06,br=.001,cz=-.003),
+     f=dict(cw=.09,jw=-.05,cq=-.20,ch=.003,es=.02,et=.24,ex=.0012,nw=-.12,nl=0,mw=.08,mh=.24,mu=.0015,br=.001,bt=.18,cz=.006),
+     g=dict(cw=.07,jw=.19,cq=.12,ch=.005,es=.03,et=-.18,nw=.20,nl=.001,mw=.08,mh=.18,mu=.0026,br=.001,bt=-.15,cz=.005))
     # kropp och huvud
     uv0=np.stack([UV[:,0],1-UV[:,1]],1);F,vi,ui=split(d.bf,d.bu);T3=qtri(F);uvv=uv0[ui];cu=uvv[T3].mean(1);hd=(cu[:,0]>X0)&(cu[:,1]>Y0)&(cu[:,1]<Y1)&(V[vi][T3].mean(1)[:,1]>d.J['neck_01'][1]-.12)
+    # sömmen mot halsen ligger still
+    rand=np.intersect1d(np.unique(vi[T3[hd]]),np.unique(vi[T3[~hd]]));fast=ss(.002,.034,cKDTree(V[rand]).query(V)[0])
+    for k,o in FO.items():DV[k]=warp(**{a:b*(q_ if a in('es','et','jw','cq','mh') else 1) for a,b in o.items()})*np.where(np.arange(len(V))<13380,fast,1)[:,None]
     N=np.zeros_like(V);N[d.ub]=d.BN;inv=np.full(len(V),-1);inv[d.ub]=np.arange(len(d.ub))
     for nm,k in(('body',~hd),('head',hd)):
         f,a=compact(T3[k],np.arange(len(vi)));vv=vi[a];q=uvv[a].copy()
@@ -150,4 +170,4 @@ def tex():
             for gx,gy,gr in((-.36,-.40,.20),(.34,.36,.09)):gl=(1-ss(.8,1.1,np.hypot(X-cx-gx*R,Y-cy-gy*R)/(gr*R)))[...,None]*(.96 if gr>.1 else .6);im=im*(1-gl)+255*gl
         Image.fromarray(im.clip(0,255).astype(np.uint8)).resize((512,512),Image.LANCZOS).save(OUT+f'oga_{n}.webp',quality=92)
 if __name__=='__main__':
-    tex();r=run('f');run('m');cv2.imwrite('/tmp/m.png',cv2.resize(np.hstack([q[...,::-1] for q in r]),None,fx=.8,fy=.8));os.system(f'ls -la {OUT}| head -60')
+    r=run('f') if '--utan-bilder' in sys.argv or tex() is None else 0;run('m');cv2.imwrite('/tmp/m.png',cv2.resize(np.hstack([q[...,::-1] for q in r]),None,fx=.8,fy=.8));os.system(f'ls -la {OUT}| head -60')

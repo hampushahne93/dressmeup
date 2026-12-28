@@ -716,7 +716,9 @@ def side(d,m,w=.014):
         p=[];ys=np.linspace(d.yw-.05,m.V[:,1].min()+.02,26)
         for y in ys:
             q=m.V[(np.abs(m.V[:,1]-y)<.018)&(m.V[:,0]*s>0)];i=np.argmax(q[:,0]*s-np.abs(q[:,2]-np.median(q[:,2]))*.3);p.append([q[i][0],y,q[i][2]])
-        p=np.array(p);p[1:-1]=(p[:-2]+2*p[1:-1]+p[2:])/4;M.append(ribbon(m,p,w,.0015,'trim',.0012))
+        p=np.array(p)
+        for _ in range(8 if len(p) else 0):p[1:-1]=(p[:-2]+2*p[1:-1]+p[2:])/4
+        M.append(ribbon(m,p,w,.0015,'trim',.0012))
     return M
 JOG=dict(smal=dict(y1=.085,ease=.010,flare=lambda t:.016*np.sin(np.pi*min(t,1))),vanlig=dict(y1=.075,ease=.016,flare=lambda t:.030*np.sin(np.pi*min(t,1))**.8),vid=dict(y1=.03,ease=.016,flare=lambda t:.062*t**.6),pasig=dict(y1=.09,ease=.020,flare=lambda t:.055*np.sin(np.pi*min(t,1))**.7),utsvangd=dict(y1=.02,ease=.008,flare=lambda t:.10*max(0,t-.45)**1.1*1.9),kort=dict(y1=.70,ease=.014,flare=lambda t:.05*t**.5),halv=dict(y1=.33,ease=.014,flare=lambda t:.020*t**.5))
 def JB(n,kind,fab,col,tags='mys vardag sport',x='',m=0,**k):
@@ -779,5 +781,221 @@ J_('Doktorsrock',lambda d:coat(d,ybot=.62,flare=.05,btn=3,lap=.05,x=[pocket(.10,
 for c in C:
     if c and c['name']=='Prickiga gummistövlar':c.update(pat='dots',pc='#ffffff')
 C[:]=[c for c in C if c]
+# ================================================================== fjärde kollektionen: delade set, sport, tryck och skor
+def bak(src,x,y):
+    q=np.hypot(src.V[:,0]-x,src.V[:,1]-y)+src.V[:,2]*.25;m=src.V[:,2]<.03;i=np.where(m)[0][np.argmin(q[m])];return np.array([x,y,src.V[i][2]])
+def tryck(m,y,w=.17,h=.17,x=0.,back=False,off=.0035,n=22):
+    """rektangel som följer plagget, med bildens hörn i 0 till 1"""
+    f=bak if back else front;g=np.linspace(0,1,n);P=[];uv=[]
+    for v in g:
+        for u in g:P.append(f(m,x+(u-.5)*w,y+(v-.5)*h));uv.append((1-u if back else u,v))
+    P=np.array(P);z=P[:,2].reshape(n,n)
+    for _ in range(4):
+        z=np.pad(z,1,mode='edge');z=(z[1:-1,1:-1]*2+z[:-2,1:-1]+z[2:,1:-1]+z[1:-1,:-2]+z[1:-1,2:])/6
+    P[:,2]=z.ravel();p,nn,W_=surf(m,P,off);i=np.arange(n-1).repeat(n-1)*n+np.tile(np.arange(n-1),n-1);F=np.vstack([np.stack([i,i+1,i+n+1],1),np.stack([i,i+n+1,i+n],1)])
+    if (normals(p,F)*nn).sum()<0:F=F[:,::-1]
+    return part(p,F,W_,'tryck',np.array(uv))
+tk=lambda d,**k:lambda m:tryck(m,d.yb+.005,**k)
+def armrand(d,m,w=.016,s1=None,o=(0,),sl='trim'):
+    """rand uppe på ärmen, från axeln till ärmslutet"""
+    s,r,ax=d.armpos(m.V);aw=m.A['aw'] if 'aw' in m.A else m.W[:,ARM].sum(1);M=[]
+    for sg in(-1,1):
+        k=(m.V[:,0]*sg>0)&(aw>.35)
+        if k.sum()<20:continue
+        V=m.V[k];S_=s[k];t1=min(s1 or 9,np.percentile(S_,99.5)-.02)
+        for q in o:
+            p=[]
+            for t in np.linspace(.03,t1,20):
+                j=np.abs(S_-t)<.05
+                if j.sum()<3:continue
+                U_=V[j];A_=ax[k][j];e=(U_-A_);e/=np.linalg.norm(e,axis=1,keepdims=True)+1e-9;p.append(U_[np.argmax(e[:,1]*.55+e[:,0]*sg*.8-np.abs(e[:,2]-q*8)*.8)])
+            if len(p)<5:continue
+            p=np.array(p)
+            for _ in range(3):p[1:-1]=(p[:-2]+2*p[1:-1]+p[2:])/4
+            M.append(ribbon(m,p,w,.002,sl,.0018))
+    return M
+def panel(d,m,y0=None,y1=None,w=.05,sl='trim'):
+    """sidopaneler"""
+    y0=(d.J['upperarm_l'][1]-.205) if y0 is None else y0;y1=m.V[:,1].min()+.012 if y1 is None else y1;M=[]
+    for s in(-1,1):
+        p=[]
+        for y in np.linspace(y0,y1,18):
+            k=(np.abs(m.V[:,1]-y)<.02)&(m.V[:,0]*s>0)&(m.W[:,ARM].sum(1)<.35);q=m.V[k];
+            if len(q)<3:continue
+            i=np.argmax(q[:,0]*s-np.abs(q[:,2]-.02)*.2);p.append([q[i][0],y,q[i][2]])
+        p=np.array(p)
+        for _ in range(6):p[1:-1]=(p[:-2]+2*p[1:-1]+p[2:])/4
+        M.append(ribbon(m,p,w,.002,sl,.0015))
+    return M
+IX=lambda n:[i for i,c in enumerate(C) if c and c['name']==n][0]
+def rad(cat,name,fn,fab,col,tags,trim=None,**k):
+    add(cat,name,fn,fab,col,tags,trim,**{q:v for q,v in k.items() if q not in('set','pr','geo')});c=C.pop();c.update({q:v for q,v in k.items() if q in('set','pr','geo')});return c
+def ny(cat,name,fn,fab,col,tags,trim=None,**k):C.append(rad(cat,name,fn,fab,col,tags,trim,**k))
+def sam(src,name,col,trim=None,tags=None,**k):
+    """samma snitt, ny färg och nytt tryck"""
+    clone(src,name,tags=tags,**k);c=C[-1];s=C[IX(src)];c['geo']=s.get('geo',IX(src));c.pop('set',None) if 'set' not in k else 0
+    if col:c['col']=col
+    c['trim']=trim or (s['trim'] if not col else col)
+# ---- delar upp allt som satt ihop: överdelen tar den gamla platsen, byxorna läggs till sist
+def dela(gammal,a,b):
+    i=IX(gammal);a['set']=b['name'];b['set']=a['name'];C[i]=a;C.append(b)
+sorter={}
+def form_(nyckel,c):
+    """plagg med samma snitt delar fil"""
+    if nyckel in sorter:c['geo']=sorter[nyckel]
+    return c
+def pjtopp(d,nk,sl,skjorta):
+    return T(d,'crew' if skjorta else nk,sl,ease=.022,thick=.012,ext=d.yh-.03,grav=4,x=pjk(d) if skjorta else [])
+def pjbyx(d,y1):return P_(d,y1=y1,ease=.013,flare=lambda t:.028*t**.5,steps=60,waist=.034,x=[lambda p:bow(p,0,d.yw-.018,.024,tails=.09)])
+for c0 in [c for c in C if c['cat']=='dress' and c['name'].endswith('pyjamas')]:
+    n=c0['name'];i=IX(n)
+    long={'Jordgubbspyjamas':('crew','short',.71),'Godispyjamas':('crew','short',.71),'Prickpyjamas':('crew','elbow',.33),'Fjärilspyjamas':('crew','short',.33),'Hjärtpyjamas':('v','long',.06)}.get(n)
+    skj=n in('Sidenpyjamas','Svart sidenpyjamas','Rosa sidenpyjamas','Randig pyjamas','Rutig pyjamas','Månskenspyjamas','Körsbärspyjamas','Smaragdpyjamas')
+    nk,sl,y1=long or (('crew','short',.71) if n in('Rosa sidenpyjamas','Körsbärspyjamas') else ('crew','three',.06) if n=='Smaragdpyjamas' else ('crew','long',.06))
+    q=dict(pat=c0['pat'],pc=c0['pc'],rib=c0['rib'],m=1);t=c0['tags']
+    A=rad('top',n+' tröja' if not skj else n+' skjorta',lambda d,nk=nk,sl=sl,skj=skj:pjtopp(d,nk,sl,skj),c0['fab'],c0['col'],t,c0['trim'],**q);B2=rad('pants',n+' byxor',lambda d,y1=y1:pjbyx(d,y1),c0['fab'],c0['col'],t,c0['trim'],**q)
+    ka,kb=('pt',nk,sl,skj),('pb',y1);form_(ka,A);form_(kb,B2);sorter.setdefault(ka,i);sorter.setdefault(kb,len(C));dela(n,A,B2)
+def ontopp(d,mage=True):
+    x=[lambda m:hood(d,m),lambda m:ribbon(m,np.array([front(m,0,y) for y in np.linspace(fr(d)-.05,d.yh+.02,26)]),.014,.002,'trim',.010)]+([lambda m:patch(m,0,d.yw-.045,.082,.075,lyft=.012)] if mage else [])
+    I=T(d,'crew','long',ease=.026,thick=.016,armease=.022,ext=d.yh-.03,x=x);I.x['arm']=.09;return I
+def onbyx(d):
+    I=P_(d,waist=.040,**JOG['vanlig']);V=I.parts[0].V;q=V[(np.abs(V[:,0])<.03)&(np.abs(V[:,1]-d.yh)<.03)];g=trimesh.creation.icosphere(3,.036);I.add(part(g.vertices+[0,d.yh-.015,q[:,2].min()-.018],g.faces,np.repeat(onehot(('pelvis',1))[None],len(g.vertices),0),'trim'));return I
+for c0 in [c for c in C if c['cat']=='dress' and c['name'].endswith('onesie')]:
+    n=c0['name'];i=IX(n);r=n[:-6];q=dict(pat=c0['pat'],pc=c0['pc'],m=1);A=rad('top',r+'tröja mys',lambda d:ontopp(d),c0['fab'],c0['col'],c0['tags'],c0['trim'],**q);B2=rad('pants',r+'byxor mys',lambda d:onbyx(d),c0['fab'],c0['col'],c0['tags'],c0['trim'],**q)
+    form_('ot',A);form_('ob',B2);sorter.setdefault('ot',i);sorter.setdefault('ob',len(C));dela(n,A,B2)
+def overtopp(d):return T(d,'mock','long',ease=.013,thick=.009,ext=d.yh+.015,x=[zipp(fr(d)-.03,d.yh+.03),lambda m:patch(m,.066,d.yb+.03,.020,.020),lambda m:armrand(d,m,.018)])
+def overbyx(d):
+    I=P_(d,y1=.07,ease=.013,flare=lambda t:.022*t**.45);I.add(side(d,I.parts[0],.020));return I
+for n,a,b,m in [('Skidoverall','Skiddräkt jacka','Skiddräkt byxor',1),('Astronauten','Astronauttröja','Astronautbyxor',1),('Brandkvinnan','Brandjacka','Brandbyxor',1),('Piloten','Pilottröja','Pilotbyxor',1),('Racerföraren','Racertröja','Racerbyxor',1)]:
+    c0=C[IX(n)];i=IX(n);t=c0['tags']+{'Skidoverall':' idrott skidor','Racerföraren':' idrott racing'}.get(n,'')
+    A=rad('top',a,lambda d:overtopp(d),c0['fab'],c0['col'],t,c0['trim'],m=m);B2=rad('pants',b,lambda d:overbyx(d),c0['fab'],c0['col'],t,c0['trim'],m=m);form_('vt',A);form_('vb',B2);sorter.setdefault('vt',i);sorter.setdefault('vb',len(C));dela(n,A,B2)
+tl=lambda d,**k:P_(d,y1=.085,ease=.004,steps=30,grav=1,**k)
+for n,a,b,ft,fb in [('Superhjälten','Superhjältetröja','Superhjältetights',lambda d:B(d,neck='mock',sl='long',ybot=d.yw-.05,x=[tk(d,w=.15,h=.15)]),'Latexbyxor'),('Superhjältinnan','Superhjältelinne','Röda hjältetights',lambda d:B(d,neck='scoop',sl='none',ybot=d.yw-.05,x=[tk(d,w=.13,h=.13)]),'Latexbyxor'),('Gymnasten','Gymnasttröja','Gymnastshorts',lambda d:B(d,neck='scoop',sl='long',ybot=d.yw-.05),'Cykelbyxor'),
+ ('Vid jumpsuit','Elegant v-topp','Elegant vida byxor',lambda d:B(d,neck='v',sl='none',ybot=d.yw-.05),'Vida kostymbyxor'),('Discojumpsuit','Discotopp med vid ärm','Discobyxor',lambda d:B(d,neck='deepv',sl='bell',ybot=d.yw-.05),'Paljettbyxor'),('Rymddräkten','Rymdtopp','Rymdtights',None,'Latexbyxor'),('Utility-jumpsuit','Arbetsskjorta','Arbetsbyxor',lambda d:T(d,'crew','elbow',ease=.014,x=[placket(fr(d)-.045,d.yh+.04),butt(fr(d)-.06,d.yh+.06,6),lambda m:collar(d,m,'shirt'),pocket(.075,d.yb,.085,.09),pocket(-.075,d.yb,.085,.09)]),'Cargobyxor')]:
+    c0=C[IX(n)];t=c0['tags']+(' idrott gympa' if n=='Gymnasten' else '');A=rad('top',a,ft or c0['fn'],c0['fab'],c0['col'],t,c0['trim'],**({'pr':'blixt' if n=='Superhjälten' else 'stjarna'} if 'hjäl' in n.lower() else {}));B2=rad('pants',b,None,c0['fab'],c0['col'],t,c0['trim'],geo=IX(fb))
+    if ft is None:A['geo']=IX('Superhjälten') if 0 else IX('Superhjältetröja');A['pr']='raket'
+    dela(n,A,B2)
+# ---- tröjor med plats för tryck: de gamla får en egen ruta på magen, från början tom
+for n,w,dy in [('T-shirt',.20,.03),('Oversize t-shirt',.24,.02),('Babytee',.165,.035),('Långärmad tröja',.20,.03),('Ribbat linne',.165,.0),('Croppad hoodie',.20,.005),('Collegetröja',.23,.02),('Sporttopp',.14,.005)]:
+    c=C[IX(n)];c['fn']=(lambda d,f=c['fn'],w=w,dy=dy:(lambda I:I.add(tryck(I.parts[0],d.yb+.005+dy,w,w)))(f(d)))
+HV,SV=dict(tags='vardag y2k söt'),dict(tags='vardag y2k rock')
+for a in [('T-shirt','T-shirt enhörning','#ffe3f0','enhorning','söt vardag saga'),('T-shirt','T-shirt kattunge','#ffffff','katt','söt vardag'),('T-shirt','T-shirt dino','#bfe8b0','dino','söt vardag'),('T-shirt','T-shirt panda','#a9d8f0','panda','söt vardag'),('T-shirt','T-shirt raket','#1f2a5c','raket','futur vardag'),('T-shirt','T-shirt smiley','#17161a','smiley','y2k vardag rock'),('T-shirt','T-shirt jordgubbe','#fff6f0','jordgubbe','söt sommar'),('T-shirt','T-shirt regnbåge','#ffffff','regnbage','söt sommar'),('T-shirt','T-shirt blixt','#ffd23f','blixt','rock y2k'),('T-shirt','T-shirt haj','#7fd0e8','haj','vardag strand'),('T-shirt','T-shirt gitarr','#17161a','gitarr','rock vardag'),
+ ('Oversize t-shirt','Oversize solros','#fff1d0','solros','boho sommar vardag'),('Oversize t-shirt','Oversize berg','#5a7a6a','berg','vardag boho'),('Oversize t-shirt','Oversize våg','#f4efe4','vag','strand sommar'),('Oversize t-shirt','Oversize spöke','#5b2a83','spoke','söt gotisk'),('Babytee','Babytee krona','#ff8fc0','krona','y2k söt'),('Babytee','Babytee hjärta','#ffffff','hjarta','y2k söt romantisk'),('Babytee','Babytee fjäril','#d9c4ff','fjaril','y2k söt'),('Babytee','Babytee körsbär','#fff0f3','korsbar','y2k retro'),
+ ('Långärmad tröja','Långärmad räv','#e8dcc4','rav','vinter söt vardag'),('Långärmad tröja','Långärmad måne','#26305e','mane','mys vardag'),('Croppad hoodie','Hoodie stjärna','#ff9cc6','stjarna','y2k söt'),('Croppad hoodie','Hoodie enhörning','#c4e4ff','enhorning','söt y2k'),('Croppad hoodie','Hoodie haj','#3a4a6a','haj','y2k rock'),('Collegetröja','College kanin','#ffd9e4','kanin','söt mys'),('Collegetröja','College igelkott','#cfe0d2','igelkott','söt mys'),('Collegetröja','College TEAM','#1f3566','team','sport retro'),('Ribbat linne','Linne sol','#ffb27a','sol','sommar strand'),('Ribbat linne','Linne glass','#d8f5ee','glass','sommar söt')]:
+    sam(a[0],a[1],a[2],{'Collegetröja':'#ffffff'}.get(a[0]),a[4],pr=a[3],pat=None)
+# ---- sport
+SP=lambda s,*x:'idrott sport '+s+(' '+' '.join(x) if x else '')
+def lagtroja(d,sl='elbow',nk='v',ease=.020,ext=None):return T(d,nk,sl,ease=ease,thick=.011,ext=d.yh-.04 if ext is None else ext,x=[lambda m:tryck(m,d.yb+.02,.20,.20),lambda m:tryck(m,d.yb+.03,.22,.22,back=True)]+([lambda m:armrand(d,m,.018)] if sl!='none' else [lambda m:panel(d,m)]))
+def lagshorts(d,y1=.70,fl=.08,ease=.012):
+    I=P_(d,y1=y1,ease=ease,flare=lambda t:fl*t**.5,steps=50);I.add(side(d,I.parts[0],.018));return I
+ny('top','Fotbollströja 10',lambda d:lagtroja(d),'jersey','#ffd23f',SP('fotboll'),'#1746a2',pr='nr10',rib=.02,m=1)
+for a in [('Fotbollströja 7','#d3122f','#ffffff','nr7',None,None),('Fotbollströja randig','#ffffff','#17161a','nr9','vwide','#17161a'),('Fotbollströja rosa','#ff7fb0','#ffffff','nr11',None,None),('Målvaktströja','#39c26a','#17161a','nr1',None,None),('Fotbollströja himmelsblå','#8fd0f5','#ffffff','nr8','vwide','#ffffff'),('Handbollströja','#1f8f6a','#ffe14d','nr5',None,None),('Innebandytröja','#7a2fd0','#ffffff','nr22',None,None)]:sam('Fotbollströja 10',a[0],a[1],a[2],SP('fotboll' if 'boll' in a[0] and 'Hand' not in a[0] or 'Mål' in a[0] else 'bollsport'),pr=a[3],pat=a[4],pc=a[5])
+ny('pants','Fotbollsshorts vita',lambda d:lagshorts(d),'jersey','#ffffff',SP('fotboll'),'#1746a2',m=1)
+for a in [('Fotbollsshorts blå','#1746a2','#ffd23f','fotboll'),('Fotbollsshorts röda','#d3122f','#ffffff','fotboll'),('Fotbollsshorts svarta','#17161a','#ffffff','fotboll'),('Fotbollsshorts rosa','#ff7fb0','#ffffff','fotboll'),('Löparshorts neon','#d4ff3a','#17161a','lopning'),('Handbollsshorts','#1f8f6a','#ffe14d','bollsport')]:sam('Fotbollsshorts vita',a[0],a[1],a[2],SP(a[3]))
+ny('top','Basketlinne 23',lambda d:lagtroja(d,'none','scoop',.022,d.yh-.03),'jersey','#f27a2a',SP('basket'),'#ffffff',pr='nr23',rib=.014,m=1)
+for a in [('Basketlinne lila','#5b2fa8','#ffd23f','nr3','basket'),('Basketlinne rött','#c8102e','#ffffff','nr23','basket'),('Basketlinne svart','#17161a','#ff5fa2','nr33','basket'),('Löparlinne med nummerlapp','#d4ff3a','#ff4f81','lapp','lopning'),('Löparlinne blått','#2f8fe0','#ffffff','lapp','lopning'),('Volleybollinne','#ffffff','#e8243f','nr4','bollsport')]:sam('Basketlinne 23',a[0],a[1],a[2],SP(a[4]),pr=a[3])
+ny('pants','Basketshorts',lambda d:lagshorts(d,.55,.07,.018),'satin','#f27a2a',SP('basket'),'#ffffff',m=1)
+for a in [('Basketshorts lila','#5b2fa8','#ffd23f','basket'),('Basketshorts röda','#c8102e','#ffffff','basket'),('Basketshorts svarta','#17161a','#ff5fa2','basket'),('Boxningsshorts röda','#d3122f','#ffd23f','boxning'),('Boxningsshorts guld','#d8a93a','#17161a','boxning')]:sam('Basketshorts',a[0],a[1],a[2],SP(a[3]))
+ny('top','Hockeytröja',lambda d:T(d,'v','long',ease=.034,thick=.017,armease=.026,ext=d.yh-.08,x=[tk(d,w=.21,h=.21),lambda m:tryck(m,d.yb+.03,.25,.25,back=True),lambda m:cord(d,m)]),'jersey','#ffd23f',SP('hockey','vinter'),'#1746a2',pr='nr13',pat='wide',pc='#1746a2',rib=.03,m=1)
+for a in [('Hockeytröja röd','#c8102e','#ffffff','nr99','wide','#ffffff'),('Hockeytröja isblå','#bfe6fa','#1f3566','pingvin',None,None),('Hockeytröja svart','#17161a','#ff5fa2','stjarna',None,None),('Amerikansk fotbollströja','#7a1528','#ffd23f','nr12',None,None)]:sam('Hockeytröja',a[0],a[1],a[2],SP('hockey' if 'Hock' in a[0] else 'bollsport'),pr=a[3],pat=a[4],pc=a[5])
+ny('pants','Hockeybyxor',lambda d:lagshorts(d,.56,.055,.034),'cotton','#1f3566',SP('hockey','vinter'),'#ffd23f',m=1);sam('Hockeybyxor','Hockeybyxor svarta','#17161a','#ff5fa2',SP('hockey','vinter'))
+# gym, yoga, löpning
+ny('top','Gymtopp',lambda d:B(d,neck='scoop',sl='none',ybot=d.yw+.085,inn=.03,x=[lambda m:panel(d,m,w=.045),lambda m:ribbon(m,hoop(d,m,d.yw+.100),.026,.0015,'trim',.002,closed=True)]),'jersey','#ff4f81',SP('gym'),'#17161a')
+for a in [('Gymtopp svart','#17161a','#d4ff3a',None,None),('Gymtopp lila','#a98cf0','#ffffff',None,None),('Gymtopp havsgrön','#2fb8a8','#ffe14d',None,None),('Yogatopp marmor','#ffe3ec','#e8a8bb','marble','#c98ab0'),('Gymtopp leopard','#d3a262','#17161a','leopard','#24170d')]:sam('Gymtopp',a[0],a[1],a[2],SP('gym'),pat=a[3],pc=a[4])
+ny('pants','Gymtights',lambda d:(lambda I:I.add(side(d,I.parts[0],.030)))(P_(d,y1=.09,ease=.0035,steps=20,grav=0,waist=.060)),'jersey','#ff4f81',SP('gym'),'#17161a',m=1)
+for a in [('Gymtights svarta','#17161a','#d4ff3a',None,None,'gym'),('Gymtights lila','#a98cf0','#ffffff',None,None,'gym'),('Gymtights havsgröna','#2fb8a8','#ffe14d',None,None,'gym'),('Yogatights marmor','#ffe3ec','#e8a8bb','marble','#c98ab0','gym'),('Gymtights leopard','#d3a262','#17161a','leopard','#24170d','gym'),('Löpartights','#1f2a5c','#ff7a2a',None,None,'lopning'),('Längdskidtights','#e8f4ff','#d3122f',None,None,'skidor')]:sam('Gymtights',a[0],a[1],a[2],SP(a[5]),pat=a[3],pc=a[4])
+sam('Ribbat linne','Gymlinne GYM','#8c8f98',None,SP('gym'),pr='gym');sam('Långärmad tröja','Löpartröja','#ff7a2a',None,SP('lopning'),pr='blixt');sam('Croppad hoodie','Gymhoodie','#17161a',None,SP('gym','y2k'),pr='gym');sam('Oversize t-shirt','Dansarens t-shirt','#ff9cc6',None,SP('dans'),pr='dans');sam('Collegetröja','Collegejacka HEJA','#d3122f','#ffffff',SP('cheer','retro'),pr='heja')
+# tennis, golf, baseball, cykel, volleyboll
+ny('top','Tennislinne',lambda d:T(d,'v','none',ease=.008,thick=.008,ext=d.yh+.02,x=[lambda m:panel(d,m,w=.035)]),'jersey','#ffffff',SP('tennis','sommar'),'#1f8f6a',rib=.016,m=1);sam('Tennislinne','Tennislinne rosa','#ffc3d6','#d6157d',SP('tennis','sommar'));sam('Pikétröja','Tennispiké','#ffffff','#1f3566',SP('tennis','sommar'));sam('Pikétröja','Golfpiké','#f7c948','#ffffff',SP('golf','sommar'));sam('Pikétröja','Golfpiké rosa','#ff9cc0','#ffffff',SP('golf','sommar'),pat='stripes',pc='#ffffff')
+sam('Tenniskjol','Tenniskjol marin','#1f3566',None,SP('tennis','sommar'));sam('Tenniskjol','Golfkjol rutig','#f7f3ea',None,SP('golf','sommar'),pat='gingham',pc='#3f8f5a');sam('Rosa plisserad','Hejarkjol röd','#d3122f',None,SP('cheer'),pat='vwide',pc='#ffffff');sam('Rosa plisserad','Hejarkjol blå','#1f4fc0',None,SP('cheer'),pat='vwide',pc='#ffd23f')
+ny('top','Hejartopp',lambda d:B(d,neck='v',sl='none',ybot=d.yw+.03,x=[lambda m:tryck(m,d.yb-.005,.15,.15),lambda m:ribbon(m,hoop(d,m,d.yw+.048),.022,.0015,'trim',.002,closed=True)]),'jersey','#d3122f',SP('cheer'),'#ffffff',pr='heja');sam('Hejartopp','Hejartopp blå','#1f4fc0','#ffd23f',SP('cheer'),pr='stjarna')
+sam('Pikétröja','Baseballtröja','#ffffff','#c8102e',SP('baseball','retro'),pat='vstripes',pc='#1f3566');ny('pants','Baseballbyxor',lambda d:(lambda I:I.add(side(d,I.parts[0],.012)))(P_(d,y1=.36,ease=.010,flare=lambda t:.016*np.sin(np.pi*min(t,1)),waist=.036)),'cotton','#ffffff',SP('baseball','retro'),'#c8102e',m=1);sam('Baseballbyxor','Ridbyxor vita','#fffaf0','#fffaf0',SP('ridning'));sam('Baseballbyxor','Golfbyxor','#d9c7a5','#d9c7a5',SP('golf'))
+ny('top','Cykeltröja',lambda d:T(d,'mock','elbow',ease=.006,thick=.0065,ext=d.yh-.01,grav=1,x=[zipp(fr(d)-.03,d.yh+.01),lambda m:panel(d,m,w=.05),lambda m:armrand(d,m,.022)]),'jersey','#ffd23f',SP('cykel'),'#17161a',m=1)
+for a in [('Cykeltröja prickig','#ffffff','#d3122f','dots','#d3122f','cykel'),('Cykeltröja rosa','#ff7fb0','#ffffff',None,None,'cykel'),('Längdskidtröja','#e8f4ff','#d3122f',None,None,'skidor'),('Speedwaytröja','#1f8f6a','#ffd23f',None,None,'racing')]:sam('Cykeltröja',a[0],a[1],a[2],SP(a[5]),pat=a[3],pc=a[4])
+sam('Cykelbyxor','Cykelbyxor med linje','#17161a',None,SP('cykel'));sam('Cykelbyxor','Gymnastikshorts rosa','#ff5fa2',None,SP('gympa'))
+# racing
+ny('jacket','Racingjacka',lambda d:coat(d,V=0,lap=0,col=None,btn=0,ybot=d.yw-.05,ease=.028,x=[zipp(d.yb+.09,d.yw-.02,.02),lambda m:tryck(m,d.yb+.03,.24,.24,back=True),lambda m:armrand(d,m,.026)]),'leather','#d3122f',SP('racing','rock'),'#ffffff',pr='flagga',rib=.04,m=1)
+for a in [('Racingjacka svart','#17161a','#ffd23f','blixt','racing'),('Racingjacka blå','#1f6fe0','#ffffff','flagga','racing'),('Racingjacka rosa','#ff5fa2','#ffffff','nr7','racing')]:sam('Racingjacka',a[0],a[1],a[2],SP(a[4],'rock'),pr=a[3])
+ny('pants','Racingbyxor',lambda d:(lambda I:I.add(side(d,I.parts[0],.034),patch(I.parts[0],d.J['calf_l'][0],d.J['calf_l'][1]+.03,.034,.05),patch(I.parts[0],-d.J['calf_l'][0],d.J['calf_l'][1]+.03,.034,.05)))(P_(d,y1=.075,ease=.008,flare=lambda t:.010*t,steps=40)),'leather','#d3122f',SP('racing','rock'),'#ffffff',m=1)
+for a in [('Racingbyxor svarta','#17161a','#ffd23f'),('Racingbyxor blå','#1f6fe0','#ffffff'),('Racingbyxor rosa','#ff5fa2','#ffffff')]:sam('Racingbyxor',a[0],a[1],a[2],SP('racing','rock'))
+# skidor och snowboard
+def skidbyx(d):
+    I=P_(d,y1=.055,ease=.020,flare=lambda t:.040*t**.45,steps=60,waist=.05);p=I.parts[0];I.add(side(d,p,.022));I.add(pocket(.10,.66,.085,.10)(p),pocket(-.10,.66,.085,.10)(p));return I
+ny('pants','Skidbyxor',lambda d:skidbyx(d),'cotton','#ff5f98',SP('skidor','vinter'),'#ffffff',m=1)
+for a in [('Skidbyxor svarta','#17161a','#3fc6ff',None,None),('Skidbyxor turkosa','#28b4d8','#ffe14d',None,None),('Skidbyxor vita','#f7f9fc','#c9d3df',None,None),('Snowboardbyxor camo','#7d8a5a','#17161a','camo','#3f4a2a'),('Snowboardbyxor gula','#ffcf2a','#17161a',None,None)]:sam('Skidbyxor',a[0],a[1],a[2],SP('skidor','vinter'),pat=a[3],pc=a[4])
+for a in [('Skidjacka turkos','#28b4d8','#ffe14d',None,None),('Skidjacka vit','#f7f9fc','#c9d3df',None,None),('Skidjacka gul','#ffcf2a','#17161a',None,None),('Snowboardjacka galax','#2a1f6e','#ffffff','galaxy','#e052c6'),('Skidjacka snöflingor','#1f4f9a','#ffffff','snoflingor','#ffffff')]:sam('Skidjacka',a[0],a[1],a[2],SP('skidor','vinter'),pat=a[3],pc=a[4])
+def dunjacka(d,sl='long',yb=None):
+    ys=lambda m:[y for y in np.arange((d.yh+.03 if yb is None else yb+.05),fr(d)-.07,.062)];I=coat(d,sl=sl,V=0,lap=0,col=None,btn=0,ybot=d.yh-.01 if yb is None else yb,ease=.044,thick=.028,x=[zipp(d.yb+.09,d.yh+.02,.02)]);m=I.parts[0];V=m.V;t=np.abs(np.sin((V[:,1]-d.yh)/.062*np.pi));aw=m.A['aw'];s,_,_=d.armpos(V);t=np.where(aw>.5,np.abs(np.sin(s*5.2*np.pi/1.0)),t);N=normals(V,m.F);m.V=V+N*(.013*t**.6-.004)[:,None]*(1-m.A.get('fix',0*t))[:,None];return I
+ny('jacket','Dunjacka',lambda d:dunjacka(d),'satin','#d3122f',SP('skidor','vinter','vardag'),m=1)
+for a in [('Dunjacka rosa','#ff9cc6'),('Dunjacka svart','#17161a'),('Dunjacka silver','#c9d3df'),('Dunjacka mint','#a8e6cf')]:sam('Dunjacka',a[0],a[1],None,SP('skidor','vinter','vardag','y2k'))
+# simning och vattensport
+ny('top','Våtdräkt överdel',lambda d:T(d,'mock','long',ease=.005,thick=.006,ext=d.yh+.02,grav=1,x=[zipp(fr(d)-.03,d.yb-.02),lambda m:panel(d,m,w=.06),lambda m:armrand(d,m,.028)]),'latex','#17161a',SP('simning','bad','strand'),'#28b4d8',m=1);ny('pants','Våtdräkt byxor',lambda d:(lambda I:I.add(side(d,I.parts[0],.040)))(P_(d,y1=.10,ease=.004,steps=20,grav=0)),'latex','#17161a',SP('simning','bad','strand'),'#28b4d8',m=1)
+sam('Våtdräkt överdel','Våtdräkt rosa överdel','#1f2a5c','#ff5fa2',SP('simning','bad','strand'));sam('Våtdräkt byxor','Våtdräkt rosa byxor','#1f2a5c','#ff5fa2',SP('simning','bad','strand'))
+ny('pants','Simbyxor lång',lambda d:(lambda I:I.add(side(d,I.parts[0],.030)))(P_(d,y1=.56,ease=.003,steps=20,grav=0,waist=.03)),'latex','#1f2a5c',SP('simning','bad'),'#3fc6ff',m=1);sam('Simbyxor lång','Simbyxor röda','#c8102e','#ffffff',SP('simning','bad'))
+ny('dress','Tävlingsbaddräkt',lambda d:swim(d,'scoop','none','hog',inn=.035,x=[lambda m:panel(d,m,y1=d.yc+.02,w=.05)]),'latex','#1746a2',SP('simning','bad'),'#ffd23f');sam('Tävlingsbaddräkt','Tävlingsbaddräkt röd','#c8102e','#ffffff',SP('simning','bad'));sam('Tävlingsbaddräkt','Tävlingsbaddräkt svart','#17161a','#d4ff3a',SP('simning','bad'))
+# gymnastik, dans, konståkning
+ny('dress','Gymnastikdräkt',lambda d:swim(d,'scoop','long','hog',inn=.0),'sequin','#e8367f',SP('gympa','party'),'#ffffff',gem='gles',gc='#ffffff');sam('Gymnastikdräkt','Gymnastikdräkt blå','#1f4fc0','#ffffff',SP('gympa','party'));sam('Gymnastikdräkt','Gymnastikdräkt regnbåge','#ff9cc6','#ffffff',SP('gympa','party'),fab='jersey',pat='rander3',pc='#ffffff')
+ny('dress','Balettdräkt',lambda d:swim(d,'scoop','cap','bas'),'jersey','#ffc3d6',SP('dans','söt'));sam('Balettdräkt','Balettdräkt svart','#17161a',None,SP('dans'))
+D('Konståkningsklänning','deepv','long','mini',fab='velvet',col='#5b2fa8',tags=SP('skridskor','vinter','party'),gem='fall',gc='#ffffff');sam('Konståkningsklänning','Konståkningsklänning isblå','#a9dcf5',None,SP('skridskor','vinter','party'));sam('Konståkningsklänning','Konståkningsklänning röd','#c8102e',None,SP('skridskor','vinter','party'))
+# kampsport, boxning, ridning
+ny('jacket','Judojacka',lambda d:coat(d,sl='three',V=.20,ybot=d.yh-.10,flare=.05,ease=.032,thick=.020,btn=0,col=None,lap=.040,belted=True),'cotton','#ffffff',SP('kampsport'),m=1);sam('Judojacka','Judojacka blå','#1f4fa8',None,SP('kampsport'));sam('Judojacka','Karatejacka svart','#17161a',None,SP('kampsport'))
+ny('pants','Judobyxor',lambda d:P_(d,y1=.13,ease=.016,flare=lambda t:.045*t**.5,steps=60,x=[lambda p:bow(p,0,d.yw-.018,.024,tails=.10,slot='main')]),'cotton','#ffffff',SP('kampsport'),m=1);sam('Judobyxor','Judobyxor blå','#1f4fa8',None,SP('kampsport'));sam('Judobyxor','Karatebyxor svarta','#17161a',None,SP('kampsport'))
+sam('Sidenmorgonrock','Boxningsrock','#d3122f','#ffd23f',SP('boxning'));sam('Sidenmorgonrock','Boxningsrock svart','#17161a','#d8a93a',SP('boxning'))
+ny('jacket','Ridkavaj',lambda d:coat(d,V=.13,ybot=d.yh-.08,flare=.10,btn=3,lap=.045,cl='trim'),'wool','#1f2a4a',SP('ridning','kontor'),'#7a1528',m=1);sam('Ridkavaj','Ridkavaj röd','#b3202f','#17161a',SP('ridning','kontor'))
+# ---- skor: nya snitt
+def under(d,I,f,h):
+    """delar under sulan, skon står h högre"""
+    st=I.x['lift']
+    for s in 'lr':
+        i=foot(d,s,'round',ext=0).info;z0,z1=i['z0'],i['z1'];cx=float(np.mean(i['cx'][8:22]))
+        for (g,sl) in f(z0,z1,-st):I.add(part(g.vertices+[cx,0,0],g.faces,np.repeat(onehot(('foot_'+s,1))[None],len(g.vertices),0),sl))
+    I.x['lift']=round(st+h,4);return I
+bx=lambda w,h,l,y,z:(lambda g:(g.apply_translation([0,y,z]),g)[1])(trimesh.creation.box((w,h,l)))
+def cyl(r,h,x,y,z,ax='x',n=24):
+    g=trimesh.creation.cylinder(r,h,sections=n)
+    if ax=='x':g.apply_transform(trimesh.transformations.rotation_matrix(np.pi/2,[0,1,0]))
+    if ax=='y':g.apply_transform(trimesh.transformations.rotation_matrix(np.pi/2,[1,0,0]))
+    g.apply_translation([x,y,z]);return g
+def skrid(z0,z1,y):
+    n=26;t=np.linspace(-.02,z1-z0+.015,n);b=[];
+    up=np.clip(1-(t[-1]-t)/.035,0,1)**2*.018;V=[];F=[]
+    for sx in(-.0016,.0016):
+        for j,q in enumerate(t):V+=[[sx,y-.022,z0+q],[sx,y-.040+up[j],z0+q]]
+    V=np.array(V);m=2*n
+    for j in range(n-1):
+        a=2*j;F+=[[a,a+1,a+3],[a,a+3,a+2],[m+a,m+a+3,m+a+1],[m+a,m+a+2,m+a+3],[a+1,m+a+1,m+a+3],[a+1,m+a+3,a+3],[a,a+2,m+a+2],[a,m+a+2,m+a]]
+    F+=[[0,m,m+1],[0,m+1,1],[m-2,m-1,2*m-1],[m-2,2*m-1,2*m-2]];g=trimesh.Trimesh(V,np.array(F),process=False);return [(g,'metal'),(bx(.020,.024,.040,y-.012,z0+.035),'metal'),(bx(.022,.024,.050,y-.012,z1-.080),'metal')]
+hjul=lambda z0,z1,y:[(bx(.034,.010,z1-z0-.05,y-.004,(z0+z1)/2),'metal')]+[(cyl(.022,.020,q*.026,y-.028,z),'trim') for q in(-1,1) for z in(z0+.045,z1-.065)]
+inline=lambda z0,z1,y:[(bx(.016,.020,z1-z0-.04,y-.009,(z0+z1)/2),'sole')]+[(cyl(.022,.016,0,y-.028,z),'trim') for z in np.linspace(z0+.022,z1-.030,4)]
+dobb=lambda z0,z1,y:[(cyl(.0055,.011,q*.020,y-.005,z,'y',10),'trim') for q in(-1,1) for z in(z0+.03,z0+.055,z1-.095,z1-.065,z1-.035)]
+def fena(d):
+    I=shoes(d,kind='loafer',sth=lambda t:.010,strap=[('over',.40,.03)])
+    for s in 'lr':
+        i=foot(d,s).info;z0,z1=i['z0'],i['z1'];cx=float(np.mean(i['cx'][14:24]));sg=1 if cx>0 else -1;n,k=14,11;V=[];zb=d.J['ball_'+s][2]
+        for a in range(n):
+            t=a/(n-1);z=zb+.005+t*(z1-zb+.17);w=.040+.050*t**.8
+            for b in range(k):u=b/(k-1)*2-1;V.append([cx+u*w+sg*.012*t,.010+.030*(1-t)**2*(1-u*u)+.004*np.cos(u*np.pi*3),z-.018*abs(u)**2*t+.012*np.cos(u*np.pi*2)*t])
+        V=np.array(V);j=np.arange(n-1).repeat(k-1)*k+np.tile(np.arange(k-1),n-1);F=np.vstack([np.stack([j,j+k,j+k+1],1),np.stack([j,j+k+1,j+1],1)])
+        if normals(V,F)[:,1].mean()<0:F=F[:,::-1]
+        U_=np.vstack([V,V-[0,.005,0]]);F=np.vstack([F,F[:,::-1]+len(V)]);I.add(part(U_,F,np.repeat(onehot(('ball_'+s,1))[None],len(U_),0),'main'))
+    return I
+def SK_(n,fn,fab,col,tags,trim=None,sole=None,m=0,**k):ny('shoes',n,fn,fab,col,tags,trim,sheer=sole,m=m,**k)
+SN=dict(kind='sneaker',lace=True,grow=.006)
+SK_('Fotbollsskor',lambda d:under(d,shoes(d,**SN,sth=lambda t:.010),dobb,.010),'patent','#d4ff3a',SP('fotboll'),'#17161a','#17161a',1);SK_('Skridskor',lambda d:under(d,shoes(d,kind='boot',shaft=.20,lace=True,sth=lambda t:.012+.016*(t<.33)),skrid,.040),'leather','#ffffff',SP('skridskor','vinter','söt'),'#c9d3df','#7a4a2c',1);SK_('Rullskridskor',lambda d:under(d,shoes(d,kind='boot',shaft=.20,lace=True,sth=lambda t:.014+.014*(t<.33)),hjul,.050),'leather','#ffffff',SP('rull','retro','y2k'),'#ff5fa2','#ff9cc6',1);SK_('Inlines',lambda d:under(d,shoes(d,kind='boot',shaft=.22,sth=lambda t:.016,grow=.010,strap=[('over',.60,.020)]),inline,.050),'patent','#7a5cf0',SP('rull','y2k'),'#d4ff3a','#17161a',1)
+SK_('Pjäxor',lambda d:shoes(d,kind='boot',shaft=.32,sf=lambda t:.016+.006*t,sth=lambda t:.030,grow=.011,strap=[('over',.52,.020),('over',.64,.020)]),'patent','#ffffff',SP('skidor','vinter'),'#d3122f','#d3122f',1);SK_('Moonboots',lambda d:shoes(d,kind='boot',shaft=.28,sf=lambda t:.026,sth=lambda t:.034,grow=.014,lace=True),'satin','#ff9cc6',SP('skidor','vinter','y2k'),'#ffffff','#ffffff',1)
+SK_('Basketskor',lambda d:shoes(d,kind='boot',shaft=.155,lace=True,sth=lambda t:.032-.010*ss(.7,1,t),grow=.009,strap=[('over',.56,.026)]),'leather','#ffffff',SP('basket','y2k'),'#f27a2a','#f27a2a',1);SK_('Boxningsskor',lambda d:shoes(d,kind='boot',shaft=.27,lace=True,sth=lambda t:.010),'leather','#d3122f',SP('boxning'),'#ffffff','#ffffff',1);SK_('Racingstövlar',lambda d:shoes(d,kind='boot',shaft=.24,sth=lambda t:.012,strap=[('over',.55,.030)]),'leather','#ffffff',SP('racing'),'#d3122f','#17161a',1)
+SK_('Tåskor med band',lambda d:shoes(d,kind='ballet',toe='point',ext=.012,strap=[('ankle',.02,.011),('ankle',.05,.011),('ankle',.08,.011)]),'satin','#ffc3d6',SP('dans','söt','saga'));SK_('Simfötter',lambda d:fena(d),'latex','#ffcf2a',SP('simning','bad','strand'),None,'#17161a',1);SK_('Skateskor',lambda d:shoes(d,kind='sneaker',sth=lambda t:.020,lace=True,grow=.010),'suede','#17161a',SP('rull','rock','y2k'),'#ffffff','#ffffff',1);SK_('Golfskor',lambda d:shoes(d,kind='loafer',sth=lambda t:.012+.010*(t<.32),lace=True,strap=[('over',.50,.016)]),'leather','#ffffff',SP('golf','retro'),'#7a4a2c','#7a4a2c',1)
+SK_('Träskor',lambda d:shoes(d,kind='sandal',h=.30,hk='block',plat=.020,strap=[('over',.72,.075)]),'leather','#c8402e','retro boho sommar',None,'#c99a62');SK_('Espadriller',lambda d:shoes(d,kind='loafer',sth=lambda t:.018),'linen','#f3ece0','sommar strand boho',None,'#c9a878',1);SK_('Mules',lambda d:shoes(d,kind='sandal',h=.55,hk='stil',strap=[('over',.70,.060)]),'satin','#ff7fb4','party lyx romantisk');SK_('Gladiatorsandaler',lambda d:shoes(d,kind='sandal',sth=lambda t:.008,strap=[('ankle',.02,.009),('ankle',.055,.009),('ankle',.09,.009),('over',.74,.012),('over',.64,.010),('over',.54,.010)]),'leather','#b8864a','sommar boho saga',None,'#7a4a2c')
+SK_('Chelseaboots',lambda d:shoes(d,kind='boot',h=.12,hk='low',shaft=.17),'leather','#7a4a2c','vardag retro vinter',None,'#2a1b14');SK_('Snörstövlar',lambda d:shoes(d,kind='boot',h=.40,hk='block',shaft=.42,lace=True,plat=.012),'leather','#17161a','gotisk rock saga','#ffffff');SK_('Fårskinnsstövlar',lambda d:shoes(d,kind='boot',shaft=.22,sf=lambda t:.014,sth=lambda t:.018,grow=.007),'suede','#c98f5e','vinter vardag mys y2k',None,'#e7ddcd',1);SK_('Rosettpumps',lambda d:shoes(d,kind='pump',h=.50,hk='stil',toe='point',ext=.018,bowy=True),'satin','#c9b4ee','gala romantisk party','#ffffff');SK_('T-remsskor',lambda d:shoes(d,kind='ballet',h=.42,hk='kitten',strap=[('bar',.50,.011),('ankle',.03,.010)]),'velvet','#7a1f4b','retro party lyx');SK_('Platåsandaler',lambda d:shoes(d,kind='sandal',h=.40,plat=.050,hk='wedge',strap=[('ankle',.03,.016),('over',.70,.050)]),'leather','#ffffff','y2k sommar party',None,'#c9a878');SK_('Flipflops',lambda d:shoes(d,kind='sandal',sth=lambda t:.012,strap=[('over',.72,.018),('over',.62,.014)]),'jersey','#ff7a5a','strand sommar bad',None,'#3fc6ff',1);SK_('Klumpsneakers',lambda d:shoes(d,kind='sneaker',sth=lambda t:.052-.018*ss(.55,1,t),lace=True,grow=.012,strap=[('over',.60,.018)]),'leather','#f3ece0','y2k vardag','#ff9466','#ffffff',1)
+for a in [('Fotbollsskor','Fotbollsskor rosa','#ff4f9a','#ffffff','#ffffff',SP('fotboll')),('Fotbollsskor','Fotbollsskor vita','#ffffff','#1746a2','#1746a2',SP('fotboll')),('Skridskor','Hockeyskridskor','#17161a','#ffffff','#2a2a30',SP('hockey','vinter')),('Skridskor','Skridskor rosa','#ff9cc6','#ffffff','#ffffff',SP('skridskor','vinter','söt')),('Rullskridskor','Rullskridskor regnbåge','#ffe14d','#3fc6ff','#ff5fa2',SP('rull','retro')),('Rullskridskor','Rullskridskor svarta','#17161a','#d3122f','#ffffff',SP('rull','rock')),('Inlines','Inlines turkosa','#28c7b7','#ff5fa2','#ffffff',SP('rull')),('Pjäxor','Pjäxor svarta','#17161a','#3fc6ff','#3fc6ff',SP('skidor','vinter')),('Pjäxor','Pjäxor rosa','#ff7fb0','#ffffff','#ffffff',SP('skidor','vinter')),('Moonboots','Moonboots silver','#d5dcea','#17161a','#17161a',SP('skidor','vinter','futur')),('Moonboots','Moonboots svarta','#17161a','#ffffff','#ffffff',SP('skidor','vinter')),
+ ('Basketskor','Basketskor lila','#5b2fa8','#ffd23f','#ffd23f',SP('basket')),('Basketskor','Basketskor svarta','#17161a','#ff5fa2','#ffffff',SP('basket','y2k')),('Boxningsskor','Boxningsskor vita','#ffffff','#d8a93a','#d8a93a',SP('boxning')),('Racingstövlar','Racingstövlar svarta','#17161a','#ffd23f','#ffd23f',SP('racing')),('Tåskor med band','Tåskor svarta','#17161a',None,None,SP('dans','gotisk')),('Simfötter','Simfötter blå','#1f86d0',None,'#17161a',SP('simning','bad')),('Skateskor','Skateskor röda','#c8102e','#ffffff','#ffffff',SP('rull','rock')),('Löparskor','Löparskor neon','#ff5a2a','#d4ff3a','#d4ff3a',SP('lopning')),('Löparskor','Löparskor rosa','#ff9cc6','#7a2fd0','#ffffff',SP('lopning','gym')),('Vita sneakers','Tennisskor','#ffffff','#1f8f6a','#1f8f6a',SP('tennis')),('Vita sneakers','Gymskor lila','#c9b4ee','#ffffff','#ffffff',SP('gym')),('Svarta sneakers','Cykelskor','#17161a','#ffd23f','#ffd23f',SP('cykel')),
+ ('Vita sneakers','Stjärnsneakers','#8fd0f5','#ffffff','#ffffff','vardag söt y2k',dict(pat='stars',pc='#ffffff')),('Vita sneakers','Hjärtsneakers','#ffd9e4','#d3122f','#ffffff','vardag söt',dict(pat='hearts',pc='#d3122f')),('Platåsneakers','Regnbågssneakers','#ffffff','#ff5fa2','#ffe14d','y2k söt party',dict(pat='rander3',pc='#ffffff')),('Höga sneakers','Höga sneakers rosa','#ff7fb0','#ffffff','#ffffff','vardag söt y2k'),('Höga sneakers','Höga sneakers gula','#ffcf2a','#ffffff','#ffffff','vardag y2k'),('Höga sneakers','Höga sneakers svarta','#17161a','#ffffff','#ffffff','rock vardag'),('Klumpsneakers','Klumpsneakers mint','#c4f2d2','#7a5cf0','#ffffff','y2k vardag söt'),('Träskor','Träskor blå','#3a6fb0',None,'#c99a62','retro boho'),('Espadriller','Espadriller randiga','#ffffff',None,'#c9a878','strand sommar',dict(pat='stripes',pc='#1f3566')),('Mules','Mules guld','#d8a93a',None,None,'lyx gala party'),('Gladiatorsandaler','Gladiatorsandaler guld','#e0b84a',None,'#c9a24a','saga lyx sommar'),('Chelseaboots','Chelseaboots svarta','#17161a',None,'#17161a','rock vardag kontor'),('Snörstövlar','Snörstövlar vinröda','#6a1426','#d8a93a',None,'gotisk saga retro'),('Fårskinnsstövlar','Fårskinnsstövlar rosa','#ff9cc0',None,'#ffffff','vinter mys söt'),('Rosettpumps','Rosettpumps röda','#c8102e','#ffffff',None,'gala party romantisk'),('T-remsskor','T-remsskor smaragd','#0f5a43',None,None,'retro lyx'),('Platåsandaler','Platåsandaler rosa','#ff5fa2',None,'#ffffff','y2k party sommar'),('Flipflops','Flipflops gula','#ffd23f',None,'#ff5fa2','strand sommar bad'),('Kängor','Kängor rosa','#ff7fb0','#ffffff','#ffffff','y2k rock söt'),('Kängor','Kängor blommiga','#17161a','#ffffff','#17161a','boho rock',dict(pat='roses',pc='#e0567a')),('Loafers','Loafers vinröda','#6a1426','#6a1426','#17161a','kontor retro')]:sam(a[0],a[1],a[2],a[3],a[5],**(dict(sheer=a[4]) if a[4] else {}),**(a[6] if len(a)>6 else {}))
+# ---- strumpor till sporten
+ny('socks','Fotbollsstrumpor',lambda d:socks(d,.46,.003),'rib','#1746a2',SP('fotboll'),'#ffd23f',rib=.045,m=1)
+for a in [('Fotbollsstrumpor vita','#ffffff','#1746a2','fotboll'),('Fotbollsstrumpor röda','#d3122f','#ffffff','fotboll'),('Fotbollsstrumpor rosa','#ff7fb0','#ffffff','fotboll'),('Baseballstrumpor','#ffffff','#c8102e','baseball'),('Hockeystrumpor','#ffd23f','#1746a2','hockey')]:sam('Fotbollsstrumpor',a[0],a[1],a[2],SP(a[3]),**(dict(pat='wide',pc='#1746a2') if 'Hock' in a[0] else {}))
+sam('Tubsockor','Tubsockor med rand','#ffffff','#ff5fa2',SP('basket','gym','y2k'));sam('Tubsockor','Tubsockor gröna','#ffffff','#1f8f6a',SP('tennis','lopning'))
+# gamla sportplagg får rätt sport
+for n,s in {'Fotbollströja':'fotboll','Tennisklänningen':'tennis','Tennisdrottningen':'tennis','Tenniskjol':'tennis','Pikétröja':'golf','Pikéklänning':'golf','Hejarklack':'cheer','Ridklänning':'ridning','Skridskoprinsessan':'skridskor','Skridskokängor':'skridskor','Ridstövlar':'ridning','Sporttopp':'gym','Leggings':'gym','Mönstrade leggings':'gym','Galaxleggings':'gym','Leopardleggings':'gym','Träningsshorts':'lopning','Cykelbyxor':'cykel','Löparskor':'lopning','Skidjacka':'skidor','Balettdrömmen':'dans','Ballerina med tå':'dans','Benvärmare':'dans','Simmaren':'simning','Badtröja':'simning','Varsityjacka':'baseball','Träningsbyxor':'lopning','Tubsockor':'lopning'}.items():
+    c=C[IX(n)];c['tags']+=' idrott '+s+('' if 'sport' in c['tags'].split() else ' sport')
 if __name__=='__main__':
     from collections import Counter;print(len(C),Counter(c['cat'] for c in C),'m',sum(c['m'] for c in C));n=[c['name'] for c in C];print([x for x in n if n.count(x)>1])

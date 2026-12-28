@@ -107,8 +107,15 @@ def extend(d,m,y1,flare=0.,follow=.75,wave=(0,6),start=0.):
     L=min(loops(m),key=lambda q:m.V[q][:,1].mean());p=m.V[L];y0=p[:,1].mean();cz=d.J['spine_01'][2]*.6;N=96;r=polar(p,N,cz)
     s=skirt(d,y0,y1,flare=flare,N=N,r0=r,cz=cz,follow=follow,wave=wave,sim=False,start=start,hug=.5)
     # sy ihop: dra överdelens kant till kjolens första rad
-    t=cKDTree(s.V[:N]);dd,i=t.query(p);m.V[L]=s.V[i];s.A['v']+=0;s.A['chart'][:]=0
-    j=join(m,s);j.A['sk']=np.r_[np.zeros(len(m.V)),np.ones(len(s.V))];return j.weld(1e-5)
+    t=cKDTree(s.V[:N]);dd,i=t.query(p);m.V[L]=s.V[i];us=np.unique(i);ej=np.setdiff1d(np.arange(N),us);s.V[ej]=s.V[us[cKDTree(s.V[us]).query(s.V[ej])[1]]] if len(ej) else s.V[ej];s.A['v']+=0;s.A['chart'][:]=0
+    j=join(m,s);j.A['sk']=np.r_[np.zeros(len(m.V)),np.ones(len(s.V))];j=j.weld(1e-5);add=[]
+    for l in loops(j): # små glipor i midjesömmen sys igen
+        q=j.V[l]
+        if 2<len(l)<40 and np.abs(q[:,1]-y0).max()<.03 and np.ptp(q[:,0])<.12:
+            f=np.array([[l[0],l[i],l[i+1]] for i in range(1,len(l)-1)]);n=np.cross(j.V[f[:,1]]-j.V[f[:,0]],j.V[f[:,2]]-j.V[f[:,0]]).sum(0);c=q.mean(0)-[0,0,cz]
+            add.append(f if n@(c*[1,0,1])>0 else f[:,::-1])
+    if add:j.F=np.vstack([j.F]+add)
+    return j
 # ---------- byxor
 def pants(d,y1=.09,ease=.007,flare=lambda t:0.,rise=None,seat=0,steps=90,grav=5):
     y0=d.yw if rise is None else rise;V=d.TV.copy();N=d.TN.copy();l=[];
