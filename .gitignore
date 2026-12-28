@@ -1,0 +1,4 @@
+node_modules/
+*.so
+__pycache__/
+public/test.*

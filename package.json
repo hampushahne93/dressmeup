@@ -1,0 +1,15 @@
+{
+  "name": "dress-me-up",
+  "version": "1.0.0",
+  "description": "Dress me up – modespel i 3D, online med kompisar eller mot datorn",
+  "type": "module",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node test/rules.test.js && node test/online.test.js",
+    "bundle": "esbuild src/main.js --bundle --minify --format=esm --outfile=public/app.js"
+  },
+  "dependencies": { "ws": "^8.18.0" },
+  "devDependencies": { "esbuild": "^0.25.0", "three": "^0.188.0" }
+}
