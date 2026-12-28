@@ -9,10 +9,10 @@ function load(f) {
   if (['.html', '.js', '.css', '.json', '.svg', '.glb', '.bin'].includes(ext)) { c.gz = zlib.gzipSync(raw, { level: 6 }); c.raw = null; } cache.set(f, c); bytes += (c.gz ?? raw).length; for (const [k, v] of cache) { if (bytes < 120e6 || k === f) break; bytes -= (v.gz ?? v.raw).length; cache.delete(k); } return c;
 }
 const server = http.createServer((q, r) => {
-  const u = new URL(q.url, 'http://x').pathname; if (u === '/health') return r.end('ok');
+  const u0 = new URL(q.url, 'http://x').pathname, vers = /^\/a\/[0-9a-f]{10}\//.test(u0), u = vers ? '/assets/' + u0.slice(14) : u0; if (u === '/health') return r.end('ok');
   let f; try { f = path.normalize(path.join(PUB, decodeURIComponent(u === '/' ? '/index.html' : u))); } catch { r.writeHead(400); return r.end(); }
   if (!f.startsWith(PUB + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }); return r.end('Sidan finns inte'); }
-  const c = load(f), h = { 'content-type': c.type, etag: c.tag, 'cache-control': u.startsWith('/assets/') ? 'public, max-age=86400' : 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding' };
+  const c = load(f), h = { 'content-type': c.type, etag: c.tag, 'cache-control': vers ? 'public, max-age=31536000, immutable' : 'no-cache', 'x-content-type-options': 'nosniff', vary: 'accept-encoding' };
   if (q.headers['if-none-match'] === c.tag) { r.writeHead(304, h); return r.end(); }
   const gz = c.gz && /gzip/.test(q.headers['accept-encoding'] || ''); if (gz) h['content-encoding'] = 'gzip';
   const b = gz ? c.gz : c.raw ?? zlib.gunzipSync(c.gz); h['content-length'] = b.length; r.writeHead(200, h); r.end(q.method === 'HEAD' ? undefined : b);

@@ -1,6 +1,6 @@
 // Modellen: kropp, ansikte, smink, hår, kläder, rörelser och poser
 import * as T from 'three'; import { fabricMaterial, FAB } from './tyg.js'; import { buildAccessory } from './acc.js'; import { hairGeo } from './har.js';
-const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), A = 'assets/', TY = { f4: Float32Array, i1: Int8Array, u1: Uint8Array, u2: Uint16Array, u4: Uint32Array };
+const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), Q = () => new T.Quaternion(), A = typeof __V__ === 'undefined' ? 'assets/' : `a/${__V__}/`, TY = { f4: Float32Array, i1: Int8Array, u1: Uint8Array, u2: Uint16Array, u4: Uint32Array };
 export const lib = { plagg: [], f: null, m: null, clips: null }; const tl = new T.TextureLoader(), tc = new Map(), kc = new Map();
 export const tex = (n, srgb = true) => { let p = tc.get(n); if (!p) tc.set(n, p = tl.loadAsync(A + n).then(t => { if (srgb) t.colorSpace = T.SRGBColorSpace; t.flipY = false; t.anisotropy = 8; return t; })); return p; };
 const img = (n, c = new Map()) => { let p = img.c.get(n); if (!p) img.c.set(n, p = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = A + n; })); return p; }; img.c = new Map();
@@ -69,7 +69,7 @@ export class Doll {
     for (const [s, st, n] of h.p) {
       const k = SLOT[s]; let m;
       if (k === 'main') m = fabricMaterial(base); else if (k === 'trim') m = fabricMaterial({ ...base, fab: ['sequin', 'lace', 'fur', 'denim', 'knit'].includes(base.fab) ? 'satin' : base.fab, col: base.trim, pat: null, rib: 0, plain: 1, gem: null, lac: null, ga: 0 }); else if (k === 'sheer') m = fabricMaterial({ ...base, fab: 'chiffon', col: w.col ? base.col : p.sheer ?? base.col, pat: null, sheer: p.cat === 'top' ? .45 : .36, plain: 1 }); else if (k === 'metal') m = new T.MeshStandardMaterial({ color: 0xd9b25c, metalness: 1, roughness: .28 }); else m = fabricMaterial({ fab: p.fab === 'glass' ? 'glass' : p.fab === 'sequin' ? 'sequin' : 'patent', col: p.fab === 'sequin' ? base.col : w.trim && p.cat === 'shoes' ? w.trim : p.sheer ?? mixc(base.col, '#0c0a0c', .72), plain: 1 });
-      if (k === 'sole') m.roughness = .4; const o = add(m, st, n); if (k === 'sheer') { o.castShadow = false; o.renderOrder = 2; }
+      if (k === 'sole') m.roughness = .4; if (k === 'trim' && m.userData.u) m.userData.u.trim = 1; const o = add(m, st, n); if (k === 'metal') o.userData.metal = 1; if (k === 'sheer') { o.castShadow = false; o.renderOrder = 2; }
       if (k === 'main' && FAB[base.fab]?.fur) for (let q = 1; q < 15; q++) { const f = fabricMaterial({ ...base, shell: q / 14 * .021 }); f.userData.u.uShell.value = q / 14 * .021; const z = add(f, st, n); z.castShadow = false; }
     }
     this.fig.add(G); return { o: G, h, M, key, p };
@@ -77,10 +77,11 @@ export class Doll {
   // ---- vad ligger innanför vad, och vilken hud syns
   layers() {
     const w = this.wear, yw = this.L.ank.yw; for (const c in w) for (const u of w[c].M) { u.uCut.value.set(-9, 9, 9, .0637); u.uArm?.value.set(9, 0, 0, 0); }
+    for (const c in w) w[c].o.traverse(o => { if (o.userData.metal) o.visible = true; });
     const cut = (c, f) => { if (w[c]) for (const u of w[c].M) f(u.uCut.value); }, bot = w.skirt ? 'skirt' : w.pants ? 'pants' : null;
-    if (w.top && bot) { const long = w.top.h.y0 < yw - .075, tuck = this.look.w.top?.tuck ?? (bot === 'skirt' || !long); if (tuck) cut('top', v => { v.x = yw - .003; v.z = yw + .02; v.w = .006; }); else cut(bot, v => { v.z = w.top.h.y0 + .05; v.w = .0055; v.y = w.top.h.y0 + .05; }); if (tuck) for (const u of w.top.M) { u.uCut.value.z = yw - .0; u.uCut.value.w = .0637; } }
+    if (w.top && bot) { const long = w.top.h.y0 < yw - .075, tuck = this.look.w.top?.tuck ?? (bot === 'skirt' || !long); if (tuck) cut('top', v => { v.x = yw - .003; v.z = yw + .02; v.w = .006; }); else { w[bot].o.traverse(o => { if (o.userData.metal) o.visible = false; }); cut(bot, v => { v.z = w.top.h.y0 + .05; v.w = .0055; v.y = w.top.h.y0 + .05; }); } if (tuck) for (const u of w.top.M) { u.uCut.value.z = yw - .0; u.uCut.value.w = .0637; } }
     if (w.jacket && !(/cape/i.test(w.jacket.p.name) && w.dress?.h.arm > .14)) for (const c of ['top', 'dress', 'pants', 'skirt']) cut(c, v => { v.z = w.jacket.h.y0 + .05; v.w = Math.min(v.w, w.jacket.h.y0 < .8 && c !== 'top' ? .0055 : .0115); });
-    if (w.jacket && !/cape|Bolero|kimono/i.test(w.jacket.p.name)) { const a = this.rest.upperarm_l, b = this.rest.hand_l, m = (b.y - a.y) / (b.x - a.x), x0 = a.x + .045; for (const c of ['top', 'dress']) if (w[c]) for (const u of w[c].M) u.uArm?.value.set(x0, a.y + m * .045 - .13, m, 0); }
+    if (w.jacket && !/cape|Bolero|kimono/i.test(w.jacket.p.name)) { const a = this.rest.upperarm_l, b = this.rest.hand_l, m = (b.y - a.y) / (b.x - a.x), x0 = a.x + .045; for (const c of ['top', 'dress']) if (w[c]) for (const u of w[c].M) u.uArm?.value.set(x0, a.y + m * .045 - .13, m, 0); } if (w.jacket && w.top && !/cape|Bolero|väst/i.test(w.jacket.p.name)) for (const u of w.top.M) if (u.trim) u.uCut.value.x = 99; // rosor och volanger ska inte sticka ut genom jackan
     if (w.jacket) for (const u of w.jacket.M) if (u.uPush) u.uPush.value.set(yw - .02, w.jacket.h.y0 < .8 && (w.pants || w.skirt || w.dress) ? .016 : 0);
     if (w.socks) cut('socks', v => { v.w = .0016; v.z = 9; if (w.pants) v.y = w.pants.h.y0 + .10; }); if (w.socks) for (const u of w.socks.M) u.uShell.value = w.shoes ? -.0035 : 0;
     if (w.shoes && w.pants && w.shoes.h.y1 > .12 && !(w.shoes.h.y1 > .3 && w.pants.h.y0 > .05)) cut('shoes', v => { v.y = Math.max(.12, w.pants.h.y0 + .06); });
@@ -104,7 +105,7 @@ export class Doll {
   }
   accessories(k) {
     const w = k.acc ?? {}; for (const s in this.acc) if (JSON.stringify(w[s]) !== this.acc[s].key) { for (const o of this.acc[s].o) { o.parent?.remove(o); o.userData.gone?.(); } this.hangers = this.hangers?.filter(h => !this.acc[s].o.some(o => { let f = false; o.traverse(q => f ||= q === h); return f; })); this.flaps = s === 'back' ? [] : this.flaps; delete this.acc[s]; }
-    for (const s in w) if (w[s] && !this.acc[s]) { const o = buildAccessory(this, s, w[s]) ?? []; for (const x of o) x.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.frustumCulled = false; } }); this.acc[s] = { o, key: JSON.stringify(w[s]) }; } this.refreshMats(); const hat = ['mossa', 'keps', 'solhatt', 'fedora', 'cowboy', 'hoghatt', 'haxhatt', 'studentmossa', 'bjornluva', 'kaninluva', 'grodluva', 'tomteluva', 'kockmossa', 'pirathatt', 'badmossa'].includes(w.head?.id); for (const u of this.hairU ?? []) u.uHat.value = hat ? this.L.ank.eye[1] + (/luva|badm|kock|pirat|student/.test(w.head.id) ? .031 : .056) : 9;
+    for (const s in w) if (w[s] && !this.acc[s]) { const o = buildAccessory(this, s, w[s]) ?? []; for (const x of o) x.traverse(q => { if (q.isMesh) { q.castShadow = true; q.receiveShadow = true; q.frustumCulled = false; } }); this.acc[s] = { o, key: JSON.stringify(w[s]) }; } this.refreshMats(); const hat = ['mossa', 'keps', 'solhatt', 'fedora', 'cowboy', 'hoghatt', 'haxhatt', 'studentmossa', 'bjornluva', 'kaninluva', 'grodluva', 'tomteluva', 'kockmossa', 'pirathatt', 'badmossa'].includes(w.head?.id); for (const u of this.hairU ?? []) u.uHat.value = hat ? this.L.ank.eye[1] + (w.head.id === 'badmossa' ? .012 : /luva|kock|pirat|student/.test(w.head.id) ? .031 : .056) : 9;
   }
   refreshMats() { this.U = []; for (const c in this.wear) this.U.push(...this.wear[c].M); for (const u of this.hairU ?? []) this.U.push(u); }
   attach(b, o) { this.b[b].add(o); const p = this.rest[b]; o.position.sub(p); return o; }
@@ -156,3 +157,4 @@ function hairMat(map, p) {
       .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nvec3 hT=normalize(vHt+1e-6); vec3 hS=normalize(cross(hT,normal)+1e-6); float hk=clamp(1.-fwidth(vHu.x)*46.,0.,1.); float hk2=clamp(1.-fwidth(vHu.x)*230.,0.,1.); float hv=hn(vHu.x*70.)*.42+hn(vHu.x*190.)*.33+mix(.5,hn(vHu.x*470.+sin(vHu.y*9.)*2.),hk2)*.25; normal=normalize(normal+hS*(hv-.5)*.80*hk);')
       .replace('#include <opaque_fragment>', 'vec3 hV=normalize(vViewPosition); vec3 hL=normalize(vec3(.25,.85,.55)); vec3 hH=normalize(hL+hV); float sh=(hv-.5)*.20*hk; float t1=dot(normalize(hT+normal*(sh-.06)),hH), t2=dot(normalize(hT+normal*(sh+.16)),hH); float occ=smoothstep(-.1,.55,dot(normal,hL)*.6+dot(normal,hV)*.6); float lum=clamp(dot(totalDiffuse+vec3(.02),vec3(.5)),0.,1.); outgoingLight+=occ*(pow(max(0.,1.-t1*t1),90.)*.20*(diffuseColor.rgb*1.6+vec3(.10,.09,.08))+pow(max(0.,1.-t2*t2),22.)*.55*diffuseColor.rgb)*clamp(.35+lum*2.,0.,1.); outgoingLight*=mix(.62,1.,smoothstep(0.,.9,dot(normal,hV)))*(.86+.28*hv);\n#include <opaque_fragment>'); }; m.customProgramCacheKey = () => 'har2'; return m;
 }
+export { A as ASSETS };

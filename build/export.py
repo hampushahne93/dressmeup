@@ -40,6 +40,12 @@ def one(a):
     d=DD[g];c=C[i]
     try:
         I=c['fn'](d);mask=cover(d,I.parts,c['cat'],I.x) if c['fab'] not in('sheerleg','glass') else np.zeros(len(d.BV),bool);O=[];off=0;A={k:[] for k in('P','N','g','e','l','u','W')};bys={}
+        for m in I.parts: # tygflisor som blivit över vid tillskärningen
+            if m.A.get('fix') is None and len(m.F)>300:
+                from scipy.sparse.csgraph import connected_components as cc
+                n_=len(m.V);_,lb=cc(sp.csr_matrix((np.ones(len(m.F)*2),(np.r_[m.F[:,0],m.F[:,1]],np.r_[m.F[:,1],m.F[:,2]])),(n_,n_)),False);q=np.bincount(lb[m.F[:,0]]);bad=q[lb[m.F[:,0]]]<.02*len(m.F)
+                if bad.any():
+                    F_=m.F[~bad];ks=list(m.A);r=compact(F_,m.V,m.W,*[m.A[k] for k in ks]);m.F,m.V,m.W=r[:3];m.A=dict(zip(ks,r[3:]))
         for m in I.parts:
             fix=m.A.get('fix')
             if fix is None:m.A['fix']=np.zeros(len(m.V))

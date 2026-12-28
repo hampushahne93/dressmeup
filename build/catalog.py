@@ -578,7 +578,7 @@ TB('Sammetstopp','square','long','velvet','#0f4a3e','vinter gotisk lyx')
 TB('Spetsblus','mock','bishop','satin','#fff','romantisk retro kontor',lac='allt',gc='#f4e9d8')
 TB('Sagoblus','off','bigpuff','cotton','#fffaf0','saga boho romantisk',('snorning',),trim='#a8703a')
 TB('Glitterhalter','halter','none','sequin','#ff5fa8','party y2k')
-TB('Regnbågstopp','scoop','none','jersey','#ffe27a','y2k söt sommar',pat='ombre',pc='#ff6fb8')
+TB('Solnedgångstopp','scoop','none','jersey','#ffe27a','y2k söt sommar',pat='ombre',pc='#ff6fb8')
 TB('Galaxtopp','crew','cap','jersey','#2a1f6e','futur y2k',pat='galaxy',pc='#e052c6')
 TB('Leopardtopp','v','long','jersey','#d3a262','rock party',pat='leopard',pc='#24170d')
 TB('Zebratopp','one','none','jersey','#ffffff','rock party y2k',pat='zebra',pc='#17171a')
@@ -604,7 +604,7 @@ SK('Rosa jeanskjol','aline','denim','#f2a3c0','y2k söt',kw=dict(y1=.66,flare=.1
 SK('Vit jeanskjol','aline','denim','#f7f6f2','sommar vardag',kw=dict(y1=.66,flare=.15))
 SK('Sammetskjol','skater','velvet','#5b1030','vinter gotisk',gem='gles',gc='#ffc3d0')
 SK('Spetskjol','midi','satin','#e8cdb8','romantisk lyx',lac='allt',gc='#ffffff')
-SK('Regnbågskjol','circle','satin','#7fd4ff','söt party',pat='ombre',pc='#ff7fc4',shr='#ffffff')
+SK('Sockervaddskjol','circle','satin','#7fd4ff','söt party',pat='ombre',pc='#ff7fc4',shr='#ffffff')
 SK('Tropisk omlott','hanky','chiffon','#0f8f8a','strand sommar',pat='tropic',pc='#ffcf5c')
 SK('Blommig maxi','maxi','chiffon','#fff3ea','sommar boho romantisk',pat='roses',pc='#e8708c')
 SK('Rutig vinterkjol','midi','wool','#2a4a3a','vinter retro kontor',pat='tartan',pc='#b32a38')
@@ -637,17 +637,28 @@ def pj(d,neck='crew',sl='long',ext=None,y1=.06,pe=.013,fl=lambda t:.028*t**.5,x=
     for f in x:I.add(f(m))
     I.x['arm']=.06;return I
 pjk=lambda d,col='shirt':[placket(fr(d)-.045,d.yh+.0),butt(fr(d)-.06,d.yh+.02,5),lambda m:collar(d,m,col)]
-def patch(m,x,y,rx,ry,sl='trim',off=.003):
+def patch(m,x,y,rx,ry,sl='trim',off=.003,lyft=0):
     """rundad fläck, som en nallemage eller ficka"""
     n=28;M=[];K=7;th=np.arange(n)/n*2*np.pi;P=[front(m,x,y)]
     for k in range(1,K+1):P+=[front(m,x+np.cos(t)*rx*k/K,y+np.sin(t)*ry*k/K) for t in th]
-    p,nn,w=surf(m,np.array(P),off);p=p+nn*(.002*np.r_[1,np.repeat(1-(np.arange(1,K+1)/K)**4,n)])[:,None];F=[[0,1+i,1+(i+1)%n] for i in range(n)]
+    p,nn,w=surf(m,np.array(P),off);p=p+nn*((.002+lyft)*np.r_[1,np.repeat(1-(np.arange(1,K+1)/K)**(12 if lyft else 4),n)])[:,None];F=[[0,1+i,1+(i+1)%n] for i in range(n)]
     for k in range(K-1):
         for i in range(n):a=1+k*n+i;b=1+k*n+(i+1)%n;F+=[[a,a+n,b+n],[a,b+n,b]]
     return part(p,np.array(F),w,sl)
+def form(m,x,y,r,f,sl='trim',off=.003):
+    """applikation med valfri form, f(vinkel) = radie"""
+    n=48;K=7;th=np.arange(n)/n*2*np.pi;P=[front(m,x,y)]
+    for k in range(1,K+1):P+=[front(m,x+np.sin(t)*r*f(t)*k/K,y+np.cos(t)*r*f(t)*k/K) for t in th]
+    p,nn,w=surf(m,np.array(P),off);p=p+nn*(.0025*np.r_[1,np.repeat(1-(np.arange(1,K+1)/K)**4,n)])[:,None];F=[[0,1+(i+1)%n,1+i] for i in range(n)]
+    for k in range(K-1):
+        for i in range(n):a=1+k*n+i;b=1+k*n+(i+1)%n;F+=[[a,b,b+n],[a,b+n,a+n]]
+    return part(p,np.array(F),w,sl)
+heartf=lambda t:(lambda a:.62+.34*np.abs(np.sin(a))**.8-.28*np.cos(a)**9*(np.cos(a)>0)+.50*np.clip(-np.cos(a),0,1)**7)(t)
+def nalle(m,x,y,r):
+    return [form(m,x+s*r*.72,y+r*.74,r*.42,lambda t:1,off=.0025) for s in(-1,1)]+[form(m,x,y,r,lambda t:1,off=.004),form(m,x,y-r*.30,r*.46,lambda t:1-.18*np.abs(np.cos(t)),'main',off=.0085),form(m,x,y-r*.16,r*.16,lambda t:1-.25*np.abs(np.cos(t)),'sole',off=.013)]+[form(m,x+s*r*.38,y+r*.16,r*.115,lambda t:1,'sole',off=.0095) for s in(-1,1)]
 def onesie(d,tail=True,sl='long',belly=True):
-    I=Item();m=torso(d,'crew',SL[sl][0],ybot=d.yw,ease=.020);hang(d,m,.012,2,60);I.add(slot(m,'main'));p=slot(pants(d,y1=.06,ease=.018,flare=lambda t:.03*np.sin(np.pi*min(t,1))**.7+.004,steps=60,grav=3),'main');I.add(p);I.add(hood(d,m));I.add(ribbon(m,np.array([front(m,0,y) for y in np.linspace(fr(d)-.05,d.yw+.02,24)]),.012,.002,'trim',.002))
-    if belly:I.add(patch(p,0,d.yh+.03,.085,.075));
+    I=Item();m=torso(d,'crew',SL[sl][0],ybot=d.yw,ease=.020);hang(d,m,.012,2,60);I.add(slot(m,'main'));p=slot(pants(d,y1=.06,ease=.018,flare=lambda t:.03*np.sin(np.pi*min(t,1))**.7+.004,steps=60,grav=3),'main');I.add(p);I.add(hood(d,m));I.add(ribbon(m,np.array([front(m,0,y) for y in np.linspace(fr(d)-.05,d.yw+.02,24)]),.014,.002,'trim',.010))
+    if belly:I.add(patch(p,0,d.yh+.03,.085,.075,lyft=.012));
     if tail:
         V=p.V;q=V[(np.abs(V[:,0])<.03)&(np.abs(V[:,1]-d.yh)<.03)];z=q[:,2].min();g=trimesh.creation.icosphere(3,.036);I.add(part(g.vertices+[0,d.yh+.01,z-.018],g.faces,np.repeat(onehot(('pelvis',1))[None],len(g.vertices),0),'trim'))
     I.x['arm']=.09;return I
@@ -720,7 +731,7 @@ for a in [('Grå mjukisbyxor','vanlig','jersey','#9b9da6','s',1),('Svarta mjukis
     n,kd,fab,col,x=a[:5];JB(n,kd,fab,col,x=x,m=a[5] if len(a)>5 else 0,trim=a[6] if len(a)>6 else None,pat=a[7] if len(a)>7 else None,pc=a[8] if len(a)>8 else None,rib=.04)
 # --- pyjamas
 PJ=lambda n,fn,fab,col,tags='mys',**k:add('dress',n,fn,fab,col,tags,**k)
-for a in [('Nallepyjamas','crew','long',.07,'jersey','#fff1e4','nallar','#c98a55','#e0a070'),('Molnpyjamas','crew','long',.07,'cotton','#9cc6f2','moln','#ffffff','#ffffff'),('Enhörningspyjamas','crew','long',.07,'jersey','#f4e4ff','regnbagar','#ffffff','#ff9cc6'),('Jordgubbspyjamas','crew','short',.71,'cotton','#fff6f2','jordgubbar','#e8304f','#e8304f'),('Prickpyjamas','crew','elbow',.33,'jersey','#ffc7da','dots','#ffffff','#ffffff'),('Julpyjamas','crew','long',.07,'cotton','#b3202f','snoflingor','#ffffff','#ffffff'),('Tasspyjamas','crew','long',.07,'jersey','#dff0e6','tassar','#4f9a7a','#4f9a7a'),('Fjärilspyjamas','crew','short',.33,'cotton','#e4ecff','fjarilar','#8a6fe0','#8a6fe0'),('Godispyjamas','crew','short',.71,'cotton','#fff3f8','godis','#ff5f98','#ff5f98'),('Hjärtpyjamas','v','long',.05,'satin','#ffdbe6','hearts','#e8366e','#e8366e')]:
+for a in [('Nallepyjamas','crew','long',.07,'jersey','#fff1e4','nallar','#c98a55','#e0a070'),('Molnpyjamas','crew','long',.07,'cotton','#9cc6f2','moln','#ffffff','#ffffff'),('Regnbågspyjamas','crew','long',.07,'jersey','#f4e4ff','regnbagar','#ffffff','#ff9cc6'),('Jordgubbspyjamas','crew','short',.71,'cotton','#fff6f2','jordgubbar','#e8304f','#e8304f'),('Prickpyjamas','crew','elbow',.33,'jersey','#ffc7da','dots','#ffffff','#ffffff'),('Julpyjamas','crew','long',.07,'cotton','#b3202f','snoflingor','#ffffff','#ffffff'),('Tasspyjamas','crew','long',.07,'jersey','#dff0e6','tassar','#4f9a7a','#4f9a7a'),('Fjärilspyjamas','crew','short',.33,'cotton','#e4ecff','fjarilar','#8a6fe0','#8a6fe0'),('Godispyjamas','crew','short',.71,'cotton','#fff3f8','godis','#ff5f98','#ff5f98'),('Hjärtpyjamas','v','long',.05,'satin','#ffdbe6','hearts','#e8366e','#e8366e')]:
     n,nk,sl,y1,fab,col,pat,pc,tr=a;PJ(n,lambda d,nk=nk,sl=sl,y1=y1:pj(d,nk,sl,y1=y1),fab,col,'mys söt',pat=pat,pc=pc,trim=tr,rib=.02)
 for a in [('Sidenpyjamas','long',.05,'satin','#e9cfc4','#ffffff',None,None),('Svart sidenpyjamas','long',.05,'satin','#17161c','#f3e6d8',None,None),('Rosa sidenpyjamas','short',.70,'satin','#ff9cc0','#ffffff',None,None),('Randig pyjamas','long',.05,'cotton','#ffffff','#5a86c8','vstripes','#5a86c8'),('Rutig pyjamas','long',.05,'cotton','#b3283a','#ffffff','tartan','#17352b'),('Månskenspyjamas','long',.05,'satin','#26306e','#ffe08a','moln','#c9d6ff'),('Körsbärspyjamas','short',.70,'satin','#fff6ef','#d3122f','cherry','#d3122f'),('Smaragdpyjamas','three',.05,'satin','#0f6b50','#e8c97a',None,None)]:
     n,sl,y1,fab,col,tr,pat,pc=a;PJ(n,lambda d,sl=sl,y1=y1:pj(d,'crew',sl,y1=y1,x=pjk(d)),fab,col,'mys lyx',pat=pat,pc=pc,trim=tr)
@@ -730,7 +741,7 @@ for a in [('Långt nattlinne','round' if 0 else 'square','bigpuff','maxi','cotto
     n,nk,sl,kd,fab,col,fx,k=a;D(n,nk,sl,kd,fab=fab,col=col,tags='mys romantisk söt',fx=fx,**k)
 for a in [('Fluffig morgonrock','fur','#ffd0de','#ffffff'),('Vit badrock','fur','#ffffff','#e4ecf4'),('Stjärnmorgonrock','fur','#2f3a80','#ffe08a')]:J_(a[0],lambda d:robe(d),a[1],a[2],'mys vinter',trim=a[3])
 J_('Sidenmorgonrock',lambda d:robe(d,.50,'wide',.024,.012),'satin','#e8a9bd','mys lyx',trim='#ffffff');J_('Kort sidenrock',lambda d:robe(d,.72,'wide',.022,.012),'satin','#3f8f86','mys lyx strand',pat='roses',pc='#ffc9d6',trim='#e8c97a');J_('Myskofta lång',lambda d:coat(d,V=.18,lap=0,col=None,btn=0,ybot=.55,flare=.03,ease=.034,x=[pocket(.10,.80,.11,.13),pocket(-.10,.80,.11,.13)]),'cable','#efe4d2','mys vinter',rib=.04);J_('Teddyväst',lambda d:coat(d,sl='none',V=0,lap=0,col=None,btn=0,ybot=d.yw-.02,ease=.030,thick=.022),'fur','#f3e3cd','mys vinter vardag');J_('Mjukisjacka',lambda d:coat(d,V=0,lap=0,col='shirt',btn=0,ybot=d.yw-.06,ease=.026,x=[zipp(d.yb+.09,d.yw-.03,.02)]),'jersey','#b9a6e6','mys sport vardag',rib=.045,m=1);J_('Sammetsmunkjacka',lambda d:coat(d,V=0,lap=0,col=None,btn=0,ybot=d.yw-.05,ease=.024,x=[zipp(d.yb+.09,d.yw-.03,.02),lambda m:hood(d,m)]),'velvet','#ff6fa8','mys y2k söt',rib=.04);J_('Poncho',lambda d:cape(d,.78,.62),'knit','#c9764a','mys boho vinter',pat='nordic',pc='#fff0da')
-MT=lambda n,fab,col,ex=.0,x='',tags='mys vardag',**k:X(n,lambda d:T(d,'crew','long',ease=.030,thick=.017,armease=.024,ext=d.yh-ex,x=([lambda m:hood(d,m),lambda m:cord(d,m),pocket(0,d.yw-.045,.22,.14)] if 'h' in x else [])+([lambda m:patch(m,0,d.yb-.03,.058,.058)] if 'p' in x else [])),fab,col,tags,rib=.045,**k)
+MT=lambda n,fab,col,ex=.0,x='',tags='mys vardag',**k:X(n,lambda d,n=n:T(d,'crew','long',ease=.030,thick=.017,armease=.024,ext=d.yh-ex,x=([lambda m:hood(d,m),lambda m:cord(d,m),pocket(0,d.yw-.045,.22,.14)] if 'h' in x else [])+(([lambda m:nalle(m,0,d.yb-.02,.058)] if 'Nalle' in n else [lambda m:form(m,0,d.yb-.02,.078,heartf)]) if 'p' in x else [])),fab,col,tags,rib=.045,**k)
 for a in [('Nallehoodie','jersey','#d9b48a',.02,'hp','#fff0dc'),('Rosa mystroja','fur','#ffbcd2',.02,'','#ffbcd2'),('Teddytröja','fur','#f1e2c9',.0,'','#f1e2c9'),('Molntröja','jersey','#a9cdf2',.02,'','#ffffff','moln','#ffffff'),('Regnbågshoodie','jersey','#ffffff',.02,'h','#ffffff','rander3','#ffffff'),('Stjärnhoodie','jersey','#2a2f66',.02,'h','#ffe08a','stars','#ffe08a'),('Jättemjuk stickad','cable','#cfe0d2',.10,'','#cfe0d2'),('Hjärttröja','knit','#ffffff',.02,'p','#f0447c'),('Batikhoodie','jersey','#d9c4ff',.02,'h','#d9c4ff','marble','#ff8fc6')]:MT(a[0],a[1],a[2],a[3],a[4],trim=a[5],pat=a[6] if len(a)>6 else None,pc=a[7] if len(a)>7 else None)
 # --- bad
 B_S=lambda n,fab,col,tags='bad strand sommar',trim=None,pat=None,pc=None,gem=None,lac=None,gc=None,shc=None,**k:add('dress',n,lambda d:swim(d,**k),fab,col,tags,trim,pat,pc,gem=gem,lac=lac,gc=gc,sheer=shc)
@@ -765,6 +776,8 @@ for a in [('Jordgubbstopp','square','puff','cotton','#fff3f3','söt sommar','jor
 for a in [('Jordgubbskjol','circle','#fff3f3','söt sommar','jordgubbar','#e8304f'),('Regnbågskjolen','pleat','#ffffff','söt sommar party','rander3','#ffffff'),('Sjöjungfrustjärt','mermaid','#2fb8b0','saga strand lek','fjall','#8a5fe0'),('Fjärilskjol','skater','#e8f4ff','söt saga','fjarilar','#ff7fb0'),('Molnkjol','circle','#a9cdf2','söt saga','moln','#ffffff'),('Godiskjol','bubble','#ffffff','söt party','godis','#ff4f8f'),('Snöflingekjol','skater','#7fb4e0','vinter söt','snoflingor','#ffffff')]:SK(a[0],a[1],'satin' if a[1]!='pleat' else 'cotton',a[2],a[3],pat=a[4],pc=a[5])
 SK('Rosa tyllmoln','bigball','satin','#ff9cc6','saga gala söt',('rosfall',),shr='#ffd6e8',trim='#ffffff');SK('Kristallkjol','ball','satin','#dbe7fb','saga gala lyx',shr='#f3f8ff',gem='bada',gc='#ffffff')
 J_('Doktorsrock',lambda d:coat(d,ybot=.62,flare=.05,btn=3,lap=.05,x=[pocket(.10,.86,.09,.10),pocket(-.10,.86,.09,.10)]),'cotton','#ffffff','kontor lek',m=1);J_('Piratrock',lambda d:coat(d,ybot=.50,flare=.12,btn=4,db=True,lap=.07,cl='trim'),'velvet','#1f2350','saga rock lek',trim='#d8a93a',m=1);J_('Skidjacka',lambda d:coat(d,V=0,lap=0,col=None,btn=0,ybot=d.yh-.02,ease=.040,thick=.024,x=[zipp(d.yb+.09,d.yh+.02,.02),lambda m:hood(d,m)]),'satin','#ff5f98','vinter sport',m=1);J_('Pälsbolero',lambda d:coat(d,sl='three',V=0,gap=.06,lap=0,col=None,btn=0,ybot=d.yb-.03,ease=.030,thick=.022),'fur','#ffffff','gala vinter lyx')
+for c in C:
+    if c and c['name']=='Prickiga gummistövlar':c.update(pat='dots',pc='#ffffff')
 C[:]=[c for c in C if c]
 if __name__=='__main__':
     from collections import Counter;print(len(C),Counter(c['cat'] for c in C),'m',sum(c['m'] for c in C));n=[c['name'] for c in C];print([x for x in n if n.count(x)>1])
