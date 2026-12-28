@@ -9,7 +9,7 @@ Web Service, Language Node, Build Command `npm install`, Start Command `npm star
 `npm install` och `npm start`, öppna sedan http://localhost:3000
 
 ## Innehåll
-455 klädesplagg, 167 smycken och accessoarer, 36 frisyrer, 15 poser och 50 teman. Stjärnor, titel och modellens utseende sparas i webbläsaren.
+670 klädesplagg, 181 smycken och accessoarer, 36 frisyrer, 18 ansiktsmålningar, 15 poser och 64 teman. Temat slumpas med ett snurrhjul. Går att spela alla mot alla eller duo, två mot två. Stjärnor, titel och modellens utseende sparas i webbläsaren.
 
 ## Ändra i spelet
 - Teman, regler och datorns smak: `server/rules.js`

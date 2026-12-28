@@ -117,6 +117,7 @@ def run(g):
     if not fem:sh=[(-.0170,.0190,.004,.0275,.0265,.0190,.0048,.0016),(-.0165,.0190,.004,.0265,.0260,.0190,.0036,.0012),(-.0175,.0185,.004,.0255,.0270,.0200,.0056,.0020),(-.0170,.0185,.008,.0300,.0270,.0185,.0046,.0014),(-.0165,.0195,.004,.0265,.0250,.0195,.0040,.0014),(-.0180,.0185,.004,.0265,.0275,.0185,.0066,.0024)]
     BR=[brow(q) for q in sh];Image.fromarray(np.vstack([np.dstack([pad(q) for q in BR[:3]]),np.dstack([pad(q) for q in BR[3:]])])[:,:]).save(OUT+g+'_bryn.webp',quality=92)
     C2=np.dstack([pad(smoky),pad(hl.clip(0,1)),pad(mk*1.)]);Image.fromarray(np.hstack([A,B2,C2])).resize((CW//2*3,CH//2)).save(OUT+g+'_mask.webp',quality=92)
+    import malning;px2,mk2=raster(Hq,HF,V[Hv],CW,CH);malning.spara(px2,mk2.astype(float),None,eye,nose,ym,g,OUT)
     # ---------- hudtoner
     pb,mb=raster(uvv,T3,V[vi],1024,1024);yy,xx=pb[...,1],np.abs(pb[...,0]);aw=raster(uvv,T3,np.stack([W[vi][:,ARM].sum(1),W[vi][:,LEG['l']+LEG['r']].sum(1)],1),1024,1024)[0]
     yt=d.J['upperarm_l'][1]-.085;suit=ss(yt+.002,yt-.002,yy) if 0 else (1-ss(yt-.0015,yt+.0015,yy))*ss(d.yc-.032,d.yc-.028,yy)*(1-ss(.35,.42,aw[...,0]))*mb;suit=cv2.dilate(suit.astype(np.float32),np.ones((3,3)))
