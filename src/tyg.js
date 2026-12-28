@@ -24,7 +24,7 @@ const nt = {}; export function normalFor(k) { const [rep, amp, f] = NORM[k]; con
 // utseende per tyg
 export const FAB = {
   cotton: { n: 'weave', r: .82, ns: .5 }, linen: { n: 'tweed', r: .88, ns: .45 }, denim: { n: 'twill', r: .84, ns: .9, denim: 1 }, jersey: { n: 'jersey', r: .84, ns: .5, sh: .25 }, rib: { n: 'rib', r: .84, ns: .9, sh: .25 }, knit: { n: 'knit', r: .92, ns: 1.3, sh: .5 }, cable: { n: 'cable', r: .92, ns: 1.5, sh: .5 }, wool: { n: 'crepe', r: .94, ns: .8, sh: .6 }, tweed: { n: 'tweed', r: .92, ns: 1.2, sh: .3 }, crepe: { n: 'crepe', r: .66, ns: .25, sh: .15 },
-  satin: { n: 'satin', r: .30, ns: .5, sp: 1, sat: 1 }, taffeta: { n: 'satin', r: .34, ns: 1, sp: 1, sat: 1 }, silk: { n: 'satin', r: .38, ns: .4, sat: 1 }, chiffon: { n: 'crepe', r: .7, ns: .2, sh: .3 }, brocade: { n: 'twill', r: .45, ns: .7, sat: .6 }, velvet: { n: 'velvet', r: .95, ns: .35, sh: 1.6, vel: 1 }, lace: { n: 'lace', r: .8, ns: 1.1 }, leather: { n: 'leather', r: .36, ns: .55, cc: .35 }, suede: { n: 'velvet', r: .97, ns: .5, sh: .7 }, patent: { n: 'smooth', r: .12, ns: .3, cc: 1 }, latex: { n: 'smooth', r: .18, ns: .6, cc: 1, me: .35 }, sequin: { n: 'smooth', r: .24, ns: .1, me: .85, seq: 1 }, fur: { n: 'fur', r: .97, ns: 1, sh: .8, fur: 1 }, glass: { n: 'smooth', r: .03, ns: .0, cc: 1, glass: 1 }, sheerleg: { n: 'jersey', r: .6, ns: .2, a: .72 },
+  satin: { n: 'satin', r: .43, ns: .7, sp: 1, sat: .8 }, taffeta: { n: 'satin', r: .40, ns: 1.3, sp: 1, sat: 1 }, silk: { n: 'satin', r: .38, ns: .4, sat: 1 }, chiffon: { n: 'crepe', r: .7, ns: .2, sh: .3 }, brocade: { n: 'twill', r: .45, ns: .7, sat: .6 }, velvet: { n: 'velvet', r: .95, ns: .35, sh: 1.6, vel: 1 }, lace: { n: 'lace', r: .8, ns: 1.1 }, leather: { n: 'leather', r: .36, ns: .55, cc: .35 }, suede: { n: 'velvet', r: .97, ns: .5, sh: .7 }, patent: { n: 'smooth', r: .12, ns: .3, cc: 1 }, latex: { n: 'smooth', r: .18, ns: .6, cc: 1, me: .35 }, sequin: { n: 'smooth', r: .24, ns: .1, me: .85, seq: 1 }, fur: { n: 'fur', r: .97, ns: 1, sh: .8, fur: 1 }, glass: { n: 'smooth', r: .03, ns: .0, cc: 1, glass: 1 }, sheerleg: { n: 'jersey', r: .6, ns: .2, a: .72 },
 };
 // ---- mönster
 const hx = c => { const n = parseInt(c.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }, mix = (a, b, t) => { a = hx(a); b = hx(b); return `rgb(${a.map((x, i) => x + (b[i] - x) * t | 0)})`; };
@@ -61,7 +61,14 @@ const pc = new Map(); export function patternTex(id, a, b) {
   const k = id + a + b; let t = pc.get(k); if (t) { pc.delete(k); pc.set(k, t); return t; }
   t = new T.CanvasTexture(patternCanvas(id, a, b)); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(1 / TILE, 1 / TILE); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; pc.set(k, t); if (pc.size > 40) { const [o, x] = pc.entries().next().value; x.dispose(); pc.delete(o); } return t;
 }
-const head = `varying vec3 vAux; varying vec3 vRest; uniform vec3 uTrim; uniform vec4 uOpt; uniform vec4 uCut; uniform vec3 uOmb; uniform float uShell; uniform vec2 uYr;
+let lacT; function laceTex() { // spetsmotiv: blommor, blad och rankor
+  if (lacT) return lacT; const n = 1024, c = cv(n), g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.strokeStyle = g.fillStyle = '#fff'; g.lineCap = 'round';
+  for (const [x, y, r, q] of spots(n, 15, n * .20, 71)) wrap(n, x, y, 190, (x, y) => { g.save(); g.translate(x, y); g.rotate(r * 6.3); const s = n * (.052 + q * .018); g.globalAlpha = 1; for (let i = 0; i < 6; i++) { g.save(); g.rotate(i * P2 / 6); g.globalAlpha = .8; g.beginPath(); g.ellipse(s * .62, 0, s * .52, s * .34, 0, 0, P2); g.fill(); g.globalAlpha = 1; g.lineWidth = 5; g.stroke(); g.globalCompositeOperation = 'destination-out'; g.lineWidth = 3; for (const a of [-.4, 0, .4]) { g.beginPath(); g.moveTo(s * .25, 0); g.lineTo(s * .95 * C(a), s * .5 * S(a)); g.stroke(); } g.globalCompositeOperation = 'source-over'; g.restore(); } g.beginPath(); g.arc(0, 0, s * .2, 0, P2); g.fill(); g.lineWidth = 6; for (const k of [0, 1, 2]) { g.save(); g.rotate(k * 2.1 + .3); g.beginPath(); g.moveTo(s, 0); g.bezierCurveTo(s * 1.6, -s * .5, s * 2, s * .4, s * 2.6, -s * .2); g.stroke(); for (let j = 0; j < 4; j++) { g.beginPath(); g.ellipse(s * (1.35 + j * .32), (j % 2 ? .3 : -.42) * s, s * .24, s * .10, j % 2 ? .8 : -.8, 0, P2); g.fill(); } g.restore(); } g.restore(); });
+  lacT = new T.CanvasTexture(c); lacT.wrapS = lacT.wrapT = T.RepeatWrapping; lacT.anisotropy = 8; return lacT;
+}
+// broderi: [täthet på livet, hur långt det faller ner på kjolen (m), täthet vid fållen]
+const GEMS = { liv: [.75, .05, 0], fall: [.8, .28, 0], lang: [.7, .7, 0], fall_ner: [0, .01, .8], bada: [.75, .10, .7], allt: [.42, 9, 0], gles: [.16, 9, 0] };
+const head = `varying vec3 vAux; varying vec3 vRest; uniform vec3 uTrim; uniform vec4 uOpt; uniform vec4 uCut; uniform vec3 uOmb; uniform float uShell; uniform vec2 uYr; uniform vec4 uGem; uniform vec3 uGC; uniform float uYw; uniform float uGa; uniform sampler2D uLac; uniform vec4 uArm;
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}`;
 // opt: x = mudd (m), y = söm, z = paljett, w = ombre
 export function fabricMaterial(o) {
@@ -72,31 +79,37 @@ export function fabricMaterial(o) {
   if (f.sat) { m.anisotropy = .55 * f.sat; m.anisotropyRotation = 0; m.specularIntensity = 1; m.sheen = .5; m.sheenRoughness = .3; m.sheenColor.set(o.col).lerp(new T.Color(1, 1, 1), .35).multiplyScalar(.6); }
   if (f.glass) { m.transparent = true; m.opacity = .42; m.envMapIntensity = 2; m.iridescence = .6; m.depthWrite = true; } if (f.a) { m.transparent = true; m.opacity = f.a; m.side = T.FrontSide; }
   if (o.sheer) { m.transparent = true; m.opacity = o.sheer; m.depthWrite = false; m.roughness = .6; m.sheen = .6; m.sheenColor.set(o.col); m.side = T.DoubleSide; }
-  const U = m.userData.u = { uTrim: { value: new T.Color(o.trim ?? o.col) }, uOpt: { value: new T.Vector4(o.rib ?? 0, o.plain ? 0 : f.denim ? 2 : 1, f.seq ? 1 : 0, o.pat === 'ombre' ? 1 : 0) }, uCut: { value: new T.Vector4(-9, 9, 9, .0637) }, uOmb: { value: new T.Color(o.pc ?? o.col) }, uSway: { value: new T.Vector4() }, uT: { value: 0 }, uShell: { value: o.shell ?? 0 }, uTwist: { value: 0 }, uYr: { value: new T.Vector2(...(o.yr ?? [0, 1])) } };
+  const U = m.userData.u = { uTrim: { value: new T.Color(o.trim ?? o.col) }, uOpt: { value: new T.Vector4(o.rib ?? 0, o.plain ? 0 : f.denim ? 2 : 1, f.seq ? 1 : 0, o.pat === 'ombre' ? 1 : 0) }, uCut: { value: new T.Vector4(-9, 9, 9, .0637) }, uOmb: { value: new T.Color(o.pc ?? o.col) }, uSway: { value: new T.Vector4() }, uT: { value: 0 }, uShell: { value: o.shell ?? 0 }, uTwist: { value: 0 }, uYr: { value: new T.Vector2(...(o.yr ?? [0, 1])) }, uGem: { value: new T.Vector4(...(GEMS[o.gem ?? o.lac] ?? [0, 1, 0]), (o.gem ? 1 : 0) + (o.lac ? 2 : 0)) }, uGC: { value: new T.Color(o.gc ?? '#ffffff') }, uYw: { value: o.yw ?? 1.1 }, uGa: { value: o.ga ?? 0 }, uArm: { value: new T.Vector4(9, 0, 0, 0) }, uPush: { value: new T.Vector2(0, 0) }, uLac: { value: o.lac ? laceTex() : null } };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, U);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-attribute vec3 aux; varying vec3 vAux; varying vec3 vRest; uniform vec4 uCut; uniform vec4 uSway; uniform float uT; uniform float uShell; uniform float uTwist;`)
+attribute vec3 aux; varying vec3 vAux; varying vec3 vRest; uniform vec4 uCut; uniform vec4 uSway; uniform float uT; uniform float uShell; uniform float uTwist; uniform vec2 uPush;`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-vAux=aux; vRest=position; { float lim=mix(uCut.w,1.,smoothstep(uCut.z,uCut.z-.045,position.y)); transformed-=normal*max(0.,aux.x*.06375-lim); transformed+=normal*uShell; transformed.y-=uShell*uShell*9.; }`)
+vAux=aux; vRest=position; { float lim=mix(uCut.w,1.,smoothstep(uCut.z,uCut.z-.045,position.y)); transformed-=normal*max(0.,aux.x*.06375-lim); transformed+=normal*(uShell+uPush.y*smoothstep(uPush.x,uPush.x-.18,position.y)*step(abs(position.x),.36)); transformed.y-=uShell*uShell*9.; }`)
       .replace('#include <skinning_vertex>', `#include <skinning_vertex>
 { float l=aux.z; float a=uTwist*l; float c=cos(a),s=sin(a); transformed.xz=mix(transformed.xz,mat2(c,-s,s,c)*transformed.xz,step(.001,l)); transformed.xyz+=uSway.xyz*l+vec3(sin(uT*2.1+transformed.y*7.+transformed.x*4.),0.,cos(uT*1.7+transformed.y*6.+transformed.x*5.))*l*uSway.w; transformed.y=max(transformed.y,mix(-9.,.004,step(.001,l))); }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + head).replace('#include <map_fragment>', `#include <map_fragment>
-if(vRest.y<uCut.x||vRest.y>uCut.y) discard;
+if(vRest.y<uCut.x||vRest.y>uCut.y||(abs(vRest.x)>uArm.x&&vRest.y>uArm.y+(abs(vRest.x)-uArm.x)*uArm.z)) discard;
 float ed=vAux.y*.06375; if(uOpt.w>.5) diffuseColor.rgb=mix(uOmb,diffuseColor.rgb,smoothstep(uYr.x,uYr.y,vRest.y));
 float ribb=uOpt.x>.001?1.-smoothstep(uOpt.x-.0012,uOpt.x+.0012,ed):0.; diffuseColor.rgb=mix(diffuseColor.rgb,uTrim,ribb);
 if(uOpt.y>.5&&ribb<.5){ float g=1.-smoothstep(.0006,.0018,abs(ed-.011)); float ln=uOpt.y>1.5?1.:.35; vec2 q=vMapUvX; float da=step(.35,fract((q.x+q.y)*170.)); diffuseColor.rgb=uOpt.y>1.5?mix(diffuseColor.rgb*(1.-.25*g),vec3(.78,.5,.2),g*da*.85):diffuseColor.rgb*(1.-g*.16); diffuseColor.rgb*=1.-.22*(1.-smoothstep(.0,.004,ed)); }
 if(uOpt.y>1.5){ diffuseColor.rgb*=.88+.24*h21(floor(vMapUvX*vec2(900.,260.))); }
+float gm=0.,lm=0.; vec3 gn=vec3(0.); if(uGem.w>.5){ float up=smoothstep(uYw-.012,uYw+.012,vRest.y), den=mix(uGem.x*exp(-max(0.,uYw-vRest.y)/max(uGem.y,.001)),uGem.x,up); den=max(den,uGem.z*smoothstep(uYr.x+.42,uYr.x+.03,vRest.y));
+ if(uGem.w>1.5){ float a=texture2D(uLac,vMapUvX/.26).r; lm=smoothstep(.35,.6,a)*smoothstep(.02,.22,den-.25*h21(floor(vMapUvX*9.))); diffuseColor.rgb=mix(diffuseColor.rgb,uGC,lm*.92); diffuseColor.a=max(diffuseColor.a,lm*.95); }
+ if(mod(uGem.w,2.)>.5){ vec3 px=dFdx(vRest),py=dFdy(vRest); vec2 ux=dFdx(vMapUvX),uy=dFdy(vMapUvX); float dt=ux.x*uy.y-ux.y*uy.x; dt=abs(dt)<1e-12?1e-12:dt; vec2 ms=clamp(vec2(length(px*uy.y-py*ux.y),length(py*ux.x-px*uy.x))/abs(dt),vec2(.6),vec2(5.)); for(int k=0;k<2;k++){ vec2 q=vMapUvX*(k==0?92.:185.); vec2 id=floor(q)+float(k)*37.,f=fract(q)-.5; float h=h21(id),r=.20+.22*h; vec2 of=vec2(h21(id+3.1),h21(id+5.7))-.5; if(h21(id+9.3)<den){ float dd=length((f-of*(1.-2.*r))*ms); float a=1.-smoothstep(r-.10,r,dd); if(a>gm){ gm=a; gn=vec3(h21(id+1.1),h21(id+2.2),h21(id+6.6))-.5; totalEmissiveRadiance+=a*mix(uGC,vec3(1.),.5)*pow(h21(id+floor(vViewPosition.xy*9.)),10.)*1.1; } } } }
+ diffuseColor.rgb=mix(diffuseColor.rgb,uGC,gm*.9); diffuseColor.a=max(diffuseColor.a,gm); }
 if(uShell>.0001){ vec2 q=vMapUvX*420.; q+=vec2(sin(vMapUvX.y*60.),cos(vMapUvX.x*50.))*1.2; vec2 id=floor(q),f=fract(q)-.5; float h=h21(id); if(length(f)>.5*(1.-uShell/(.022*(.45+.55*h)))) discard; diffuseColor.rgb*=.62+.55*uShell/.022; }`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-roughnessFactor=mix(roughnessFactor,.85,ribb);`)
+roughnessFactor=mix(mix(roughnessFactor,.85,max(ribb,lm)),.12,gm);`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-metalnessFactor*=1.-ribb;`)
+metalnessFactor=mix(metalnessFactor*(1.-max(ribb,lm)),.55,gm);`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 if(ribb>.5){ vec3 tx=normalize(dFdx(vViewPosition)); float w=cos(vMapUvX.x*1300.)*clamp(1.-fwidth(vMapUvX.x)*600.,0.,1.); vec3 du=normalize(dFdx(vMapUvX.x)*dFdx(-vViewPosition)+dFdy(vMapUvX.x)*dFdy(-vViewPosition)+1e-7); normal=normalize(normal+du*w*.55); diffuseColor.rgb*=.86+.14*(1.-w*w); }
+if(uGa>.001&&vRest.y<uYw+.004){ float ga=uGa*exp(-(uYw-vRest.y)/.13)*clamp(1.-fwidth(vMapUvX.x)*160.,0.,1.); float w=cos(vMapUvX.x*330.+2.*sin(vMapUvX.x*71.))+.6*cos(vMapUvX.x*197.+vRest.y*9.); vec3 du=normalize(dFdx(vMapUvX.x)*dFdx(-vViewPosition)+dFdy(vMapUvX.x)*dFdy(-vViewPosition)+1e-7); normal=normalize(normal+du*w*.55*ga); }
+if(gm>.01) normal=normalize(normal+gn*1.1*gm);
 if(uOpt.z>.5&&ribb<.5){ vec2 q=vMapUvX*210.; q.x+=mod(floor(q.y),2.)*.5; vec2 id=floor(q),f=fract(q)-.5; float k=clamp(1.3-fwidth(q.x)*1.1,0.,1.); vec3 r=vec3(h21(id),h21(id+17.3),h21(id+41.7))-.5; float rim=smoothstep(.5,.42,length(f)); normal=normalize(normal+r*mix(.30,.62,k)); diffuseColor.rgb*=mix(1.,.45+.55*rim,k); }`)
       .replace('void main() {', 'varying vec2 vUvM; \n#define vMapUvX vUvM\nvoid main() {');
     s.vertexShader = s.vertexShader.replace('void main() {', 'varying vec2 vUvM;\nvoid main() { vUvM=uv;');
   };
-  m.customProgramCacheKey = () => 'tyg'; return m;
+  m.customProgramCacheKey = () => 'tyg2'; return m;
 }

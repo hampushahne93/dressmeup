@@ -99,9 +99,9 @@ def run(g):
     L1=[np.unique(h.faces(f'helper-l-eyelashes-{i}')[0]) for i in(1,2)];L1=[V[q] for q in L1];up=L1[int(L1[1][:,1].mean()>L1[0][:,1].mean())]
     ul=up[np.argsort(np.hypot(up[:,0]-ex,up[:,2]-eye[2]))];rad=np.linalg.norm(up-eye,axis=1);root=up[rad<np.median(rad)]
     p2=np.stack([ax,y,z],-1);t=cKDTree(root);dl=t.query(p2.reshape(-1,3))[0].reshape(ax.shape);fr=ss(eye[2]-.030,eye[2]-.006,z)
-    liner=np.clip(1-ss(.0010,.0032,dl),0,1)*fr*(y>ey-.004);dx=ax-ex;yy=y-ey;wing=np.exp(-((yy-(.0045+.42*(dx-.016)))/.0022)**2)*ss(.012,.018,dx)*(1-ss(.028,.034,dx))*fr;liner=np.maximum(liner,wing*.95)
+    liner=np.clip(1-ss(.0010,.0032,dl),0,1)*fr*(y>ey-.004);dx=ax-ex;yy=y-ey;wing=np.exp(-((yy-(.0045+.42*(dx-.016)))/.0022)**2)*ss(.012,.018,dx)*(1-ss(.028,.034,dx))*fr;liner=np.maximum(liner,wing*0)
     lid=np.exp(-(dx/.0205)**4)*ss(.000,.006,yy)*(1-ss(.012,.0235,yy))*fr;smoky=np.exp(-((dx-.004)/.027)**4)*ss(-.012,.004,yy)*(1-ss(.014,.030,yy))*fr
-    blush=np.exp(-(((ax-.050)/.021)**2+((y-(ey-.036-.0+.28*(ax-.05)))/.016)**2))*fr;hl=np.exp(-(((ax-.052)/.014)**2+((y-(ey-.020+.3*(ax-.05)))/.006)**2))*fr+np.exp(-((ax/.0035)**2))*(yy<-.004)*(yy>-.038)*(z>eye[2]+.012)*.8
+    blush=np.exp(-(((ax-.056)/.024)**2+((y-(ey-.036+.42*(ax-.05)))/.017)**2))*fr;hl=np.exp(-(((ax-.052)/.014)**2+((y-(ey-.020+.3*(ax-.05)))/.006)**2))*fr+np.exp(-((ax/.0035)**2))*(yy<-.004)*(yy>-.038)*(z>eye[2]+.012)*.8
     sk=np.array(ank['skull']);cc=np.array([0,top-.098,(sk[1]+sk[2])/2-.004]);qq=np.stack([x,y-cc[1],z-cc[2]],-1);az=np.abs(np.arctan2(qq[...,0],qq[...,2]))/np.pi;el=np.arcsin(np.clip(qq[...,1]/(np.linalg.norm(qq,axis=-1)+1e-9),-1,1));ln=.60-.22*ss(.08,.28,az)-.30*ss(.28,.40,az)-.95*ss(.50,.74,az);scalp=ss(-.03,.09,el-ln)*mk;fre=np.exp(-((ax/.052)**4+((y-(ey-.024))/.017)**2))*fr
     rng=np.random.default_rng(4);dots=np.zeros(ax.shape,np.uint8)
     for _ in range(14000):
@@ -109,15 +109,23 @@ def run(g):
         if fre[i,j]>rng.random()*.9:cv2.circle(dots,(int(j)*8,int(i)*8),int(rng.uniform(4,11)),int(rng.uniform(90,220)),-1,cv2.LINE_AA,3)
     def pad(q):
         q=(q*255).clip(0,255).astype(np.uint8);k=cv2.dilate(q,np.ones((5,5)));return np.where(mk,q,k)
-    A=np.dstack([pad(lips),pad(lid),pad(liner)]);B2=np.dstack([pad(blush),pad(scalp),cv2.GaussianBlur(dots,(0,0),.7)]);C2=np.dstack([pad(smoky),pad(hl.clip(0,1)),pad(mk*1.)]);Image.fromarray(np.hstack([A,B2,C2])).resize((CW//2*3,CH//2)).save(OUT+g+'_mask.webp',quality=92)
+    A=np.dstack([pad(lips),pad(lid),pad(liner)]);B2=np.dstack([pad(blush),pad(scalp),cv2.GaussianBlur(dots,(0,0),.7)]);
+    us=np.linspace(0,1,40);w_=eye[0];
+    def brow(shape):
+        x0,y0,x1,y1,x2,y2,th0,th1=shape;bx=(1-us)**2*x0+2*us*(1-us)*x1+us**2*x2;by=(1-us)**2*y0+2*us*(1-us)*y1+us**2*y2;P2=np.stack([ax.ravel()-ex,y.ravel()-ey],1);dd,ii=cKDTree(np.stack([bx,by],1)).query(P2);t=us[ii];th=(th0*(1-t)**.75+th1*t)*(.55+.45*ss(0,.10,t));m=(1-ss(th*.62,th*1.05,dd))*(.70+.30*ss(0,.35,t));str_=.80+.20*np.sin((P2[:,0]*1.0+P2[:,1]*1.6)*2600);return (m*str_).reshape(ax.shape)*ss(eye[2]-.045,eye[2]-.015,z)
+    sh=[(-.0195,.0235,.006,.0400,.0310,.0260,.0042,.0009),(-.0185,.0240,.008,.0400,.0310,.0255,.0028,.0007),(-.0195,.0255,.004,.0345,.0310,.0275,.0044,.0011),(-.0190,.0225,.012,.0450,.0320,.0260,.0036,.0008),(-.0180,.0245,.006,.0365,.0290,.0260,.0033,.0010),(-.0200,.0235,.005,.0390,.0315,.0255,.0058,.0014)]
+    if not fem:sh=[(-.0170,.0190,.004,.0275,.0265,.0190,.0048,.0016),(-.0165,.0190,.004,.0265,.0260,.0190,.0036,.0012),(-.0175,.0185,.004,.0255,.0270,.0200,.0056,.0020),(-.0170,.0185,.008,.0300,.0270,.0185,.0046,.0014),(-.0165,.0195,.004,.0265,.0250,.0195,.0040,.0014),(-.0180,.0185,.004,.0265,.0275,.0185,.0066,.0024)]
+    BR=[brow(q) for q in sh];Image.fromarray(np.vstack([np.dstack([pad(q) for q in BR[:3]]),np.dstack([pad(q) for q in BR[3:]])])[:,:]).save(OUT+g+'_bryn.webp',quality=92)
+    C2=np.dstack([pad(smoky),pad(hl.clip(0,1)),pad(mk*1.)]);Image.fromarray(np.hstack([A,B2,C2])).resize((CW//2*3,CH//2)).save(OUT+g+'_mask.webp',quality=92)
     # ---------- hudtoner
     pb,mb=raster(uvv,T3,V[vi],1024,1024);yy,xx=pb[...,1],np.abs(pb[...,0]);aw=raster(uvv,T3,np.stack([W[vi][:,ARM].sum(1),W[vi][:,LEG['l']+LEG['r']].sum(1)],1),1024,1024)[0]
     yt=d.J['upperarm_l'][1]-.085;suit=ss(yt+.002,yt-.002,yy) if 0 else (1-ss(yt-.0015,yt+.0015,yy))*ss(d.yc-.032,d.yc-.028,yy)*(1-ss(.35,.42,aw[...,0]))*mb;suit=cv2.dilate(suit.astype(np.float32),np.ones((3,3)))
     lum=lambda im:cv2.cvtColor(im,cv2.COLOR_RGB2LAB).astype(np.float32)
     ld=lambda n:np.asarray(Image.open(D+f'skins/textures/young_{n}.png').convert('RGB'))
-    l1=lum(ld(f'lightskinned_{x_(g)}_diffuse'));l2=lum(ld(f'lightskinned_{x_(g)}_diffuse3'));dk=lum(ld(f'darkskinned_{x_(g)}_diffuse'));med=lambda q:np.median(q[300:900,400:900].reshape(-1,3),0);TN=dict(s1=(l1,(216,139,144)),s2=(l1,(203,143,153)),s3=(l2,(190,144,155)),s4=(l2,(162,146,156)),s5=(dk,(124,146,150)),s6=(dk,(84,141,142)))
+    l1=lum(ld(f'lightskinned_{x_(g)}_diffuse'));l2=lum(ld(f'lightskinned_{x_(g)}_diffuse3'));dk=lum(ld(f'darkskinned_{x_(g)}_diffuse'));med=lambda q:np.median(q[300:900,400:900].reshape(-1,3),0);TN=dict(s1=(l1,(212,141,145)),s2=(l1,(200,146,151)),s3=(l2,(190,144,155)),s4=(l2,(162,146,156)),s5=(dk,(124,146,150)),s6=(dk,(84,141,142)))
     for k,(src,to) in TN.items():
-        c=np.array(to,float);im=src.copy();md=med(src);ks=np.array([.9 if to[0]>150 else 1.0,.9,.9]);im=(im-md)*ks+c
+        c=np.array(to,float);im=src.copy();md=med(src);bl=cv2.GaussianBlur(im,(0,0),14);fi=cv2.GaussianBlur(im,(0,0),2.2);P2=(im-im) 
+        d1=np.clip(fi-bl,-26,26)*np.array([.75,.6,.6]);d0=np.clip(bl-md,-30,30)*np.array([.22,.35,.30]);im=c+d0+d1*.55
         if src is dk:
             hi=ss(0,1,np.zeros(1));
         rgb=cv2.cvtColor(im.clip(0,255).astype(np.uint8),cv2.COLOR_LAB2RGB);cr=rgb[int(Y0*2048):int(Y1*2048),int(X0*2048):2048];Image.fromarray(cv2.resize(cr,(CW,CH),interpolation=cv2.INTER_CUBIC)).save(f'{OUT}{g}_{k}_a.webp',quality=86)
@@ -129,6 +137,16 @@ def tex():
         im=Image.open(glob.glob(D+f'hair/{n}/*diffuse.png')[0]).convert('RGBA').resize((s,s),Image.LANCZOS);a=np.asarray(im).astype(np.float32);L=a[...,:3]@np.array([.3,.59,.11],np.float32);m=a[...,3]>100;lo=cv2.GaussianBlur(np.where(m,L,0),(0,0),60)/np.maximum(cv2.GaussianBlur(m.astype(np.float32),(0,0),60),1e-3);q=L/np.maximum(lo,8);q=(q**.75*165).clip(20,255);Image.fromarray(np.dstack([q,q,q,a[...,3]]).astype(np.uint8)).save(OUT+f'har_{n}.webp',quality=86)
     for i,n in enumerate((1,6,8,3,10,12)):Image.open(D+f'eyebrows/eyebrow{n:03}/eyebrow{n:03}.png').convert('RGBA').resize((256,256),Image.LANCZOS).save(OUT+f'bryn{i}.webp',quality=90)
     for i,n in enumerate((1,3,4)):Image.open(D+f'eyelashes/eyelashes{n:02}/eyelashes{n:02}.png').convert('RGBA').save(OUT+f'frans{i+1}.webp',quality=90)
-    for n in('blue','bluegreen','brown','brownlight','deepblue','green','grey','ice'):Image.open(D+f'eyes/materials/{n}_eye.png').convert('RGB').resize((512,512),Image.LANCZOS).save(OUT+f'oga_{n}.webp',quality=88)
+    # stora ögon med mörk ring, strålar och ljusglimt
+    COLS=dict(blue=('#3f8fe0','#16346e','#a8dcff'),ice=('#9fd4ee','#3a6c92','#eefaff'),deepblue=('#2f55c4','#0e1a50','#7fa6ff'),bluegreen=('#2fb0a8','#0d4a52','#a6f5e2'),green=('#5aa83e','#1d4a1c','#d2f08a'),grey=('#8b95a6','#343c4c','#e2e8f2'),brownlight=('#b8763a','#4a2410','#f5c582'),brown=('#7a4424','#2a120a','#c98a54'))
+    hx=lambda c:np.array([int(c[i:i+2],16) for i in(1,3,5)],float)
+    for n,(c,dk,lt) in COLS.items():
+        N_=1024;Y,X=np.mgrid[0:N_,0:N_]/N_;im=np.ones((N_,N_,3))*np.array([250,246,244])
+        for cx,cy in((.705,.295),(.2925,.705)):
+            r=np.hypot(X-cx,Y-cy);a=np.arctan2(Y-cy,X-cx);R=.158;im=np.where((r<.30)[...,None],im-np.array([14,26,26])*ss(.20,.30,r)[...,None],im);q=r/R
+            st=.5+.25*np.sin(a*46+3*np.sin(a*7))+.25*np.sin(a*83+1.3);vert=np.clip((Y-cy)/R*.5+.5,0,1);col=hx(c)*(.62+.55*vert)[...,None]+(hx(lt)-hx(c))*(ss(.35,1.,vert)*ss(.42,.75,q)*(1-ss(.80,.95,q))*(.45+.55*st))[...,None];col=col+(hx(dk)-col)*np.clip(ss(.74,1.,q)+.55*(1-ss(.42,.62,q))+.35*(1-ss(.0,.5,vert)),0,1)[...,None];col=col*(1-ss(.46,.40,q))[...,None] if 0 else np.where((q<.44)[...,None],np.array([10,7,9.]),col)
+            m=(1-ss(.965,1.035,q))[...,None];im=im*(1-m)+col.clip(0,255)*m
+            for gx,gy,gr in((-.36,-.40,.20),(.34,.36,.09)):gl=(1-ss(.8,1.1,np.hypot(X-cx-gx*R,Y-cy-gy*R)/(gr*R)))[...,None]*(.96 if gr>.1 else .6);im=im*(1-gl)+255*gl
+        Image.fromarray(im.clip(0,255).astype(np.uint8)).resize((512,512),Image.LANCZOS).save(OUT+f'oga_{n}.webp',quality=92)
 if __name__=='__main__':
     tex();r=run('f');run('m');cv2.imwrite('/tmp/m.png',cv2.resize(np.hstack([q[...,::-1] for q in r]),None,fx=.8,fy=.8));os.system(f'ls -la {OUT}| head -60')

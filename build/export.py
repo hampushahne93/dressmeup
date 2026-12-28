@@ -53,11 +53,17 @@ def one(a):
         parts=[(SLOT.index(s),np.vstack(bys[s])) for s in SLOT if s in bys];x=dict(I.x);y=A['P'][:,1];x['y0'],x['y1']=round(float(y.min()),3),round(float(y.max()),3);f=f'{OUT}k/{g}{i}.bin';pack(A['P'],A['N'],A['g'],A['e'],A['l'],A['u'],A['W'],parts,dict(x,mask=mask),f);return g,i,x,os.path.getsize(f),off
     except Exception as e:return g,i,'FEL '+c['name']+' '+traceback.format_exc()[-400:],0,0
 if __name__=='__main__':
-    os.makedirs(OUT+'k',exist_ok=True);only=[int(x) for x in sys.argv[2].split(',')] if len(sys.argv)>2 else None;J=[(g,i) for g in sys.argv[1] for i,c in enumerate(C) if (g=='f' or c['m']) and (only is None or i in only)];M=[];tot=0;nv=0
+    os.makedirs(OUT+'k',exist_ok=True);only=[int(x) for x in sys.argv[2].split(',')] if len(sys.argv)>2 else None;J=[(g,i) for g in sys.argv[1] for i,c in enumerate(C) if (g=='f' or c['m']) and (only is None or i in only) and 'geo' not in c];M=[];tot=0;nv=0
     with get_context("spawn").Pool(2) as p:
         for g,i,x,s,n in p.imap(one,J,4):
             if isinstance(x,str):print(x)
-            else:tot+=s;nv+=n
+            else:
+                tot+=s;nv+=n
+                pass
+    for i,c in enumerate(C): # stora kjolar märks, så att datorn inte sätter jacka på dem
+        if c['cat'] in('dress','skirt'):
+            b=open(f"{OUT}k/f{c.get('geo',i)}.bin",'rb');q=struct.unpack('<II',b.read(8))
+            if json.loads(b.read(q[0])).get('arm',0)>=.1:c['big']=1
     L=[{k:v for k,v in c.items() if k not in('fn','sheer')}|({'sheer':c['sheer']} if c['sheer'] else {}) for c in C]
     for c in L:c['tags']=c['tags'].split()
     json.dump(L,open(OUT+'plagg.json','w'),ensure_ascii=False,separators=(',',':'));print(len(J),'plagg',round(tot/1e6,1),'MB',nv)

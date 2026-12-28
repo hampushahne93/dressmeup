@@ -1,4 +1,5 @@
 from shoe import *
+import trimesh
 G=lambda c,w:(lambda s:np.exp(-((s-c)/w)**2))
 SL=dict(none=(0,None),cap=(.2,None),short=(.42,None),puff=(.40,lambda s:1+1.0*G(.2,.17)(s)),bigpuff=(.62,lambda s:1+1.55*G(.3,.24)(s)),elbow=(.95,None),flutter=(.5,lambda s:1+1.5*ss(.05,.5,s)),
  three=(1.5,None),long=(1.97,None),bell=(1.9,lambda s:1+1.9*ss(1.0,1.9,s)),bishop=(1.93,lambda s:1+1.15*G(1.45,.36)(s)),juliet=(1.97,lambda s:1+1.35*G(.24,.2)(s)),wide=(1.6,lambda s:1+.75*ss(0,1.4,s)))
@@ -17,15 +18,18 @@ def bodice(d,neck='heart',sl='none',ease=.005,ybot=None,depth=0,fit=True,inn=0,s
     else:hang(d,m,.005,0 if not puff else .8,50,ease=.965 if not puff else 1.,hold=.6)
     return slot(m,'main')
 def sk(d,kind,**k):
-    K=dict(mini=dict(y1=.68,flare=.14,hug=1,wave=(.004,7)),bodycon=dict(y1=.62,flare=.02,hug=1,wave=(.001,5),follow=.85),skater=dict(y1=.62,flare=.46,wave=(.015,9),hug=.5),circle=dict(y1=.47,flare=.55,wave=(.020,10),hug=.5,N=140),
+    K=dict(mini=dict(y1=.68,flare=.14,hug=1,wave=(.004,7)),bodycon=dict(y1=.62,flare=.02,hug=1,wave=(.001,5),follow=.85),skater=dict(y1=.62,flare=.44,wave=(.020,12),hug=.5),circle=dict(y1=.47,flare=.52,wave=(.026,13),hug=.5,N=140),
      pleat=dict(y1=.60,flare=.17,pleat=32,hug=.5,N=192,row=.028,hold=.03,steps=60),pleatmidi=dict(y1=.36,flare=.15,pleat=36,hug=.5,N=216,row=.034,hold=.03,steps=60),pencil=dict(y1=.47,flare=-.02,hug=1,wave=(.0,5),follow=.8),midi=dict(y1=.34,flare=.24,wave=(.012,7),hug=.5,follow=.6),
      maxi=dict(y1=.06,flare=.25,wave=(.016,8),hug=.5,follow=.6,N=132,row=.024),column=dict(y1=.06,flare=.045,wave=(.006,6),hug=1,follow=.75,row=.024),mermaid=dict(y1=.03,flare=lambda l:.95*max(0,l-.50)**1.25,wave=(.022,8),start=.45,hug=1,follow=.8,N=140,row=.024),trumpet=dict(y1=.05,flare=lambda l:.62*max(0,l-.33)**1.15,wave=(.018,8),start=.3,hug=1,follow=.7,N=140,row=.024),
-     ball=dict(y1=-.10,to=.012,flare=lambda l:.50*l+.075*(1-np.exp(-l/.09)),wave=(.020,11),hug=.5,hold=.012,follow=.22,N=168,row=.03),bigball=dict(y1=-.22,to=.012,flare=lambda l:.56*l+.14*(1-np.exp(-l/.12)),wave=(.026,12),hug=.5,hold=.03,follow=.12,N=180,row=.032),tutu=dict(y1=.66,flare=lambda l:1.0*l+.03*(1-np.exp(-l/.04)),wave=(.018,16),hug=.5,hold=.10,follow=.3,N=190,row=.02,steps=30,grav=2),
+     ball=dict(y1=-.10,to=.012,flare=lambda l:.46*l+.075*(1-np.exp(-l/.09)),wave=(.034,17),hug=.5,hold=.03,follow=.22,N=252,row=.036,steps=50),bigball=dict(y1=-.20,to=.012,flare=lambda l:.50*l+.12*(1-np.exp(-l/.12)),wave=(.040,19),hug=.5,hold=.05,follow=.12,N=270,row=.038,steps=45),tutu=dict(y1=.70,flare=lambda l:.72*l+.03*(1-np.exp(-l/.04)),wave=(.024,24),hug=.5,hold=.14,follow=.3,N=290,row=.026,steps=24,grav=2),
      bubble=dict(y1=.62,flare=.16,bulge=.085,wave=(.011,9),hug=.5,hold=.12,follow=.4,steps=30,grav=2),highlow=dict(y1=.16,flare=.42,wave=(.02,9),hug=.5,length=lambda t:.56+.44*(1-np.cos(t))/2,N=150,row=.022),slit=dict(y1=.06,flare=.17,wave=(.012,7),hug=.5,slit=(28,.38),follow=.6,N=132,row=.024),
      hanky=dict(y1=.40,flare=.42,wave=(.018,8),hug=.5,length=lambda t:.86+.14*np.cos(4*t),N=144),aline=dict(y1=.60,flare=.23,wave=(.003,6),hug=.5,hold=.02))[kind].copy();K.update(k);m=skirt(d,**K);return slot(m,'main')
-def over(d,base):
-    """genomskinligt lager strax utanpå kjolen"""
-    y=base.V[:,1];y0=y.max();cz=d.J['spine_01'][2]*.6;q=base.V-[0,0,cz];q[:,1]=0;q/=np.linalg.norm(q,axis=1,keepdims=True)+1e-9;l=np.clip((y0-y)/max(y0-y.min(),.1),0,1);m=Mesh(base.V+q*(.0035+.016*l+.006*np.sin(np.arctan2(q[:,0],q[:,2])*23+y*4)*l)[:,None],base.F.copy(),base.W.copy(),**{k:v.copy() for k,v in base.A.items()});m.per=getattr(base,'per',.96);return slot(m,'sheer')
+def over(d,base,n=2):
+    """tyll i flera lager utanpå kjolen, med egna veck"""
+    y=base.V[:,1];y0=y.max();cz=d.J['spine_01'][2]*.6;q=base.V-[0,0,cz];q[:,1]=0;q/=np.linalg.norm(q,axis=1,keepdims=True)+1e-9;l=np.clip((y0-y)/max(y0-y.min(),.1),0,1);th=np.arctan2(q[:,0],q[:,2]);O=[]
+    for i in range(n):
+        m=Mesh(base.V+q*(.003+.004*i+(.014+.024*i)*l+(.012+.004*i)*np.sin(th*(31+8*i)+i*2+3*np.sin(th*5+i))*l**.7)[:,None],base.F.copy(),base.W.copy(),**{k:v.copy() for k,v in base.A.items()});m.V[:,1]=np.maximum(m.V[:,1]+.02*i*l,.008);m.per=getattr(base,'per',.96);O.append(slot(m,'sheer'))
+    return O
 def tiers(d,ys,fl=.3,amp=.012,n=12,slotn='main',**k):
     """volanger i våningar"""
     M=[];y0=d.yw;r=None
@@ -36,7 +40,71 @@ def tiers(d,ys,fl=.3,amp=.012,n=12,slotn='main',**k):
             p=lastring(M[-1]);cz=d.J['spine_01'][2]*.6;rr=polar(p,N,cz);rr=np.convolve(np.r_[rr[-12:],rr,rr[:12]],np.ones(25)/25,'same')[12:-12]-.004;yy=p[:,1].mean()+.018;m=skirt(d,y0=yy,y1=y,r0=rr,start=0,**{**kk,'flare':fl*.9});m.A['v']+=y0-yy;m.A['loose']=np.clip((y0-m.V[:,1]),0,1)**1.35*.7
         M.append(slot(m,slotn))
     return M
-def dress(d,neck,sl,kind,sheer=False,belt_=None,bow_=None,st=None,ruf=None,fl=None,depth=0,back=False,inn=0,sheersl=False,**k):
+def ribs(V,rows,cols,closed=False):
+    i=np.arange(rows-1).repeat(cols-1)*cols+np.tile(np.arange(cols-1),rows-1);return np.vstack([np.stack([i,i+cols,i+cols+1],1),np.stack([i,i+cols+1,i+1],1)])
+def roses(src,P_,r=.024,sl='trim',seed=3):
+    """tygrosor: kronblad i spiral, lagda på plaggets yta"""
+    rng=np.random.default_rng(seed);p,n,w=surf(src,np.asarray(P_,float),.002);M=[]
+    for k in range(len(p)):
+        R=r*(.75+.5*rng.random());z=n[k];a=np.cross(z,[0,1,0]);a/=np.linalg.norm(a)+1e-9;b=np.cross(z,a);K=64;t=np.linspace(0,1,K);an=t*2*np.pi*3.4+rng.random()*6;rr=R*(.10+.90*t**.8)*(1+.15*np.sin(an*2.45));V=[]
+        for j,(h,o) in enumerate(((0,-.16),(.45,-.02),(.8,.05),(.95,.20))):
+            q=rr*(1+o*(.4+t));hh=R*(h*(1.35-.85*t)+.05);V.append(p[k]+a*(np.cos(an)*q)[:,None]+b*(np.sin(an)*q)[:,None]+z*hh[:,None])
+        V=np.vstack(V);M.append(part(V,ribs(V,4,K),np.repeat(w[k][None],len(V),0),sl))
+    r_=join(*M);r_.slot=sl;return r_
+def feathers(src,path,L=.10,n=60,sl='main',seed=5,out=.6,down=1.,lay=3):
+    """fjädrar längs en linje"""
+    P_=np.asarray(path,float);P_=np.vstack([P_,P_[:1]]) if np.linalg.norm(P_[0]-P_[-1])<.08 and len(P_)>20 else P_;l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P_,axis=0),axis=1))];rng=np.random.default_rng(seed);M=[]
+    for q in range(lay):
+        t=(np.arange(n)+rng.random(n)*.8)/n*l[-1];p=np.stack([np.interp(t,l,P_[:,i]) for i in range(3)],1);p[:,1]+=q*L*.16;p,nn,w=surf(src,p,.003+.002*q);nn[:,1]*=.3
+        for k in range(n):
+            z=nn[k]/(np.linalg.norm(nn[k])+1e-9);s=np.cross([0,1,0],z);s/=np.linalg.norm(s)+1e-9;LL=L*(.7+.5*rng.random());sw=(rng.random()-.5)*.7;m=7;V=[]
+            for i in range(m):
+                u=i/(m-1);c=p[k]+(-down*np.array([0,1.,0])*(u-.18*u*u)+z*(out*u-.35*out*u*u)+s*sw*u*u)*LL;wd=LL*.13*np.sin(np.pi*min(1,.12+u*.88))**.7+.0006;V+=[c-s*wd-z*wd*.35,c,c+s*wd-z*wd*.35]
+            V=np.array(V);x=part(V,ribs(V,m,3),np.repeat(w[k][None],len(V),0),sl);x.A['loose']=np.repeat(np.linspace(0,1,m)**1.5,3)*.10;M.append(x)
+    r_=join(*M);r_.slot=sl;return r_
+def fringe(src,y,L=.10,n=150,sl='main',d=None):
+    """fransar runt plagget"""
+    p0=hoop(d,src,y,n);p,nn,w=surf(src,p0,.003);M=[]
+    for k in range(n):
+        z=nn[k]*[1,.2,1];z/=np.linalg.norm(z)+1e-9;s=np.cross([0,1.,0],z);V=[]
+        for i in range(5):
+            u=i/4;c=p[k]+np.array([0,-L*u,0])+z*(.004+.010*u*(1+.5*np.sin(k*2.4)));V+=[c-s*.0016,c+s*.0016+z*.0006]
+        V=np.array(V);x=part(V,ribs(V,5,2),np.repeat(w[k][None],len(V),0),sl);x.A['loose']=np.repeat(np.linspace(0,1,5),2)*.22;M.append(x)
+    r_=join(*M);r_.slot=sl;return r_
+def beads(src,path,r=.0042,step=.0095,sl='metal'):
+    """pärlor eller stenar tätt längs en linje"""
+    P_=np.asarray(path,float);l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P_,axis=0),axis=1))];t=np.arange(0,l[-1],step);p=np.stack([np.interp(t,l,P_[:,i]) for i in range(3)],1);p,nn,w=surf(src,p,r*.55);g=trimesh.creation.icosphere(1,r);V=(p[:,None]+g.vertices[None]).reshape(-1,3);F=(g.faces[None]+np.arange(len(p))[:,None,None]*len(g.vertices)).reshape(-1,3);return part(V,F,np.repeat(w,len(g.vertices),0),sl)
+def lacing(src,y0,y1,w=.022,n=7,back=False,sl='trim'):
+    """korsettsnörning"""
+    ys=np.linspace(y0,y1,n);M=[]
+    for s in(-1,1):
+        for i in range(n-1):p=[front(src,s*w*(1-2*t),ys[i]+(ys[i+1]-ys[i])*t) for t in np.linspace(0,1,7)];q,nn,wt=surf(src,np.array(p),.0045+.0015*(s>0));V,F=tube(q,.0017,6);M.append(part(V,F,np.vstack([np.repeat(wt,6,0),wt[:1],wt[-1:]]),sl))
+        M.append(buttons(src,s*w,ys,.0040))
+    M.append(bow(src,0,y1-.004,.026,sl,tails=.09));return M
+def boning(src,d,xs=(-.075,-.045,.045,.075),sl='trim'):
+    return [ribbon(src,np.array([front(src,x*(1-.25*t),d.yb+.03-(d.yb+.05-d.yw)*t) for t in np.linspace(0,1,14)]),.007,.001,sl,.002) for x in xs]
+def peplum(d,b,L=.15,fl=.55,sl='main',**k):
+    m=skirt(d,d.yw+.004,d.yw-L,flare=fl,wave=k.get('wave',(.012,13)),hug=.5,N=180,row=.018,follow=.1,fit=.012,length=k.get('length'));return slot(m,sl)
+def train(d,b,y1=-.55,w0=1.05,sl='main',fl=.40):
+    """öppen överkjol med släp bak"""
+    m=skirt(d,d.yw+.006,y1,flare=lambda l:fl*l+.07*(1-np.exp(-l/.09)),wave=(.034,16),hug=.5,hold=.05,N=252,row=.036,follow=.12,steps=40,fit=.016,to=.014,length=lambda t:.74+.26*(1-np.cos(t))/2);a=np.abs(np.arctan2(m.V[:,0],m.V[:,2]));m=m.clip(a-w0*(.35+.65*np.clip((d.yw-m.V[:,1])/.5,0,1)));return slot(m,sl)
+def neckloop(d,b):
+    return loop_near(b,np.array([0,b.V[:,1].max()-.02,0]))
+FX=dict(
+ roshals=lambda d,b,s:roses(b,(lambda p:p[p[:,2]>-.03][::5])(neckloop(d,b)),.021),
+ rosmidja=lambda d,b,s:roses(b,hoop(d,b,d.yw+.01,15),.026),
+ roskjol=lambda d,b,s:roses(s,(lambda y,a:np.stack([np.sin(a)*3,y,np.cos(a)*3],1))(*(lambda n:(s.V[:,1].min()+.08+.45*np.random.default_rng(4).random(n)**1.6,np.random.default_rng(6).random(n)*6.28))(58))*0+(lambda i:s.V[i])(np.random.default_rng(4).choice(np.where(s.V[:,1]<d.yw-.18)[0],58,False)),.034),
+ fjaderfall=lambda d,b,s:feathers(s,lastring(s)+[0,.075,0],.13,120,'trim',lay=4),
+ fjaderbyst=lambda d,b,s:feathers(b,neckloop(d,b)-[0,.018,0],.075,90,'trim',lay=3,down=.75,out=.8),
+ fransar=lambda d,b,s:[fringe(s,y,.13,150,'trim',d) for y in np.linspace(d.yw-.05,s.V[:,1].min()+.05,4)],
+ parlhals=lambda d,b,s:beads(b,neckloop(d,b)-[0,.004,0],.0042,.0092,'sheer' if 0 else 'metal'),
+ snorning=lambda d,b,s:lacing(b,d.yb+.0,d.yw+.02),stang=lambda d,b,s:boning(b,d),
+ skarp=lambda d,b,s:[bow(b,0,d.yw+.01,.12,back=True,tails=.55)],stornbow=lambda d,b,s:bow(b,0,d.yb+.0,.10,tails=0),
+ slap=lambda d,b,s:train(d,b,sl='trim'),slaptyll=lambda d,b,s:[slot(train(d,b,fl=.44),'sheer'),slot(train(d,b,fl=.38),'sheer')],skort=lambda d,b,s:peplum(d,b),skortbak=lambda d,b,s:peplum(d,b,.30,.6,length=lambda t:.45+.55*(1-np.cos(t))/2),
+ axelvolang=lambda d,b,s:ruffle(b,neckloop(d,b)-[0,.004,0],.085,.012,36,True,'main',True,.55),dubbelvolang=lambda d,b,s:[ruffle(b,neckloop(d,b)-[0,.004,0],.11,.012,36,True,'main',True,.42),ruffle(b,neckloop(d,b)-[0,.002,0],.06,.012,40,True,'main',True,.7)],
+ fallvolang=lambda d,b,s:ruffle(s,lastring(s)+[0,.02,0],.075,.014,60,True,'trim',True,.45),
+ guldbalte=lambda d,b,s:belt(d,b,d.yw+.012,.034,'trim',True))
+def dress(d,neck,sl,kind,sheer=False,belt_=None,bow_=None,st=None,ruf=None,fl=None,depth=0,back=False,inn=0,sheersl=False,fx=(),**k):
     I=Item();b=bodice(d,neck,sl,depth=depth,inn=inn);s=sk(d,kind,**k) if isinstance(kind,str) else tiers(d,*kind[0],**kind[1]);src=b;I.add(b)
     I.add(s)
     if sheer:I.add(over(d,s))
@@ -46,6 +114,8 @@ def dress(d,neck,sl,kind,sheer=False,belt_=None,bow_=None,st=None,ruf=None,fl=No
     if st:I.add(straps(d,b,**st))
     if ruf:
         h,dn,o=ruf;p=loop_near(b,np.array([0,d.J['upperarm_l'][1]+.02,0]));I.add(ruffle(b,p-[0,.004,0],h,.010,34,True,'main',dn,o))
+    for f in fx:I.add(FX[f](d,b,s if not isinstance(s,list) else s[-1]))
+    I.x['yw']=round(float(d.yw),3);I.x['ga']={'ball':1.,'bigball':1.,'circle':.7,'skater':.7,'tutu':.8,'bubble':1.,'maxi':.6,'midi':.4,'highlow':.7,'hanky':.6}.get(kind if isinstance(kind,str) else '',.8 if not isinstance(kind,str) else 0)
     I.x['arm']=.16 if kind in('ball','bigball') else .1 if kind in('tutu','bubble','highlow','circle','skater') else .05;return I
 def top(d,neck,sl='short',ease=.014,ybot=None,thick=.009,grav=5,flare=.0,follow=.7,ext=None,steps=110,armease=None,depth=0,inn=0,wave=(.002,5),tuck=False):
     L,sh=SL[sl];yj=d.yw+.03;m=torso(d,neck,L,ybot=yj if ext is None or ext<yj else ext,ease=ease,shape=sh,armease=armease,depth=depth,inn=inn)
@@ -66,7 +136,7 @@ def S(d,kind,waist=.035,sheer=False,x=(),**k):
     if sheer:I.add(over(d,m))
     if waist:I.add(ribbon(m0,hoop(d,m0,d.yw-.013),waist,.0015,'main',.0025,closed=True))
     for f in x:I.add(f(m0))
-    I.x['arm']=.16 if kind in('ball','bigball') else .08;return I
+    I.x['yw']=round(float(d.yw-.03),3);I.x['ga']={'ball':1.,'circle':.7,'skater':.7,'tutu':.8,'bubble':1.,'maxi':.6,'midi':.4}.get(kind if isinstance(kind,str) else '',0);I.x['arm']=.16 if kind in('ball','bigball') else .08;return I
 def P_(d,x=(),waist=.036,**k):
     m=slot(pants(d,**k),'main');I=Item().add(m);y=(k.get('rise') or d.yw)-.016
     if waist:I.add(ribbon(m,hoop(d,m,y),waist,.001,'main',.002,closed=True))
@@ -112,8 +182,8 @@ def jump(d,neck,sl,**k):
     I=Item();b=bodice(d,neck,sl);I.add(b);p=slot(pants(d,**k),'main');I.add(p);I.add(ribbon(b,hoop(d,b,d.yw+.008),.035,.004,'trim',.003,closed=True));return I
 # ------------------------------------------------------------------ kollektionen
 C=[]
-def add(cat,name,fn,fab,col,tags,trim=None,pat=None,pc=None,rib=0,rank=0,sheer=None,m=0):C.append(dict(cat=cat,name=name,fn=fn,fab=fab,col=col,trim=trim or col,tags=tags,pat=pat,pc=pc,rib=rib,rank=rank,sheer=sheer,m=m))
-D=lambda n,*a,fab='satin',col='#c22b4a',tags='',**k:add('dress',n,(lambda d,a=a,kk={q:v for q,v in k.items() if q not in('trim','pat','pc','rib','rank','shc')}:dress(d,*a,**kk)),fab,col,tags,k.get('trim'),k.get('pat'),k.get('pc'),k.get('rib',0),k.get('rank',0),k.get('shc'))
+def add(cat,name,fn,fab,col,tags,trim=None,pat=None,pc=None,rib=0,rank=0,sheer=None,m=0,gem=None,lac=None,gc=None):C.append(dict(gem=gem,lac=lac,gc=gc,cat=cat,name=name,fn=fn,fab=fab,col=col,trim=trim or col,tags=tags,pat=pat,pc=pc,rib=rib,rank=rank,sheer=sheer,m=m))
+D=lambda n,*a,fab='satin',col='#c22b4a',tags='',**k:add('dress',n,(lambda d,a=a,kk={q:v for q,v in k.items() if q not in('trim','pat','pc','rib','rank','shc','gem','lac','gc')}:dress(d,*a,**kk)),fab,col,tags,k.get('trim'),k.get('pat'),k.get('pc'),k.get('rib',0),k.get('rank',0),k.get('shc'),gem=k.get('gem'),lac=k.get('lac'),gc=k.get('gc'))
 # --- balklänningar och gala
 D('Midnattsbalen','heart','none','bigball',sheer=True,belt_=.03,fab='satin',col='#1d2a66',tags='gala saga',trim='#c9d3ff',shc='#4a5fc0')
 D('Rosenbalen','off','puff','ball',bow_=.075,fab='satin',col='#d98c9c',tags='gala romantisk saga',trim='#b65a72')
@@ -198,6 +268,118 @@ D('Älvan','heart','none','hanky',sheer=False,st=dict(x=.08,r=.003),fab='chiffon
 D('Medeltidsdamen','square','bell','maxi',fab='velvet',col='#6a1b2e',tags='saga gotisk',trim='#cfa14a',belt_=.035)
 D('Lolita','mock','puff','bubble',bow_=.07,fab='cotton',col='#1c1b22',tags='gotisk söt',trim='#ffffff')
 D('Rymdprinsessan','mock','cap','aline',fab='latex',col='#dfe6f2',tags='futur party',belt_=.04,trim='#54d6ff')
+# --- couture
+D('Kristallbalen','heart','none','bigball',sheer=True,fab='satin',col='#f3dfe6',tags='gala saga lyx',shc='#ffeaf1',gem='fall',gc='#ffffff')
+D('Rosenträdgården','off','cap','ball',sheer=True,fx=('roshals','roskjol'),fab='satin',col='#f7c9d4',trim='#d6496f',tags='gala saga romantisk',shc='#ffe3ea')
+D('Spetsdrottningen','heart','long','mermaid',fab='satin',col='#e9d3c0',tags='gala brud lyx',lac='bada',gc='#ffffff')
+D('Fjäderfesten','straight','none','mini',fx=('fjaderfall',),fab='sequin',col='#f49ac0',trim='#ffb9d6',tags='party lyx y2k')
+D('Charleston','v','none','mini',st=dict(x=.085,r=.003),fx=('fransar',),fab='satin',col='#1b1a20',trim='#cfa14a',tags='party retro',gem='liv',gc='#e7c877')
+D('Drottningens släp','square','juliet','trumpet',fx=('slap','parlhals'),fab='satin',col='#7a1030',trim='#a3183f',tags='gala saga lyx',gem='liv',gc='#f3d28a',rank=2)
+D('Isprinsessan','heart','none','bigball',sheer=True,fx=('parlhals',),fab='satin',col='#a9d4ff',tags='gala saga vinter',shc='#d6ecff',gem='bada',gc='#f4fbff')
+D('Korsettbalen','heart','none','ball',sheer=True,fx=('snorning','stang'),fab='satin',col='#c9a4e8',trim='#f3e6ff',tags='gala saga romantisk',shc='#e6d3fa')
+D('Champagnespets','v','none','slit',st=dict(x=.09,w=.02),fab='satin',col='#e6cda6',tags='gala lyx brud',lac='lang',gc='#fff6e4')
+D('Svart fjäder','heart','none','trumpet',fx=('fjaderbyst',),fab='velvet',col='#121114',tags='gala gotisk lyx',gem='gles',gc='#cfd6ff')
+for a in [
+ ('Pärlmoln','sweet','heart','none','bigball',dict(sheer=True,fx=('parlhals','rosmidja'),col='#fff4ea',shc='#fffaf4',trim='#f3c9b8',gem='gles',gc='#fff',tags='gala brud saga')),
+ ('Midnattssammet','','square','bigpuff','ball',dict(sheer=True,fab='velvet',col='#141a4a',shc='#4654b8',gem='fall',gc='#c9d6ff',tags='gala saga lyx')),
+ ('Rosa molnbalen','','heart','flutter','bigball',dict(sheer=True,fx=('skarp',),col='#ff9fc6',shc='#ffd0e4',trim='#ff6fae',tags='gala saga söt')),
+ ('Smaragdglitter','','v','none','ball',dict(st=dict(x=.09,w=.03),sheer=True,fab='sequin',col='#0c7a55',shc='#4fc79c',tags='gala lyx party')),
+ ('Körsbärsblom','','off','cap','ball',dict(sheer=True,fx=('roshals',),col='#ffe4ec',shc='#fff2f6',trim='#ff8fb3',lac='fall',gc='#ff9fbe',tags='gala saga romantisk')),
+ ('Guldgudinnan','','halter','none','ball',dict(fab='sequin',col='#e0b24a',sheer=True,shc='#ffe6a3',fx=('guldbalte',),tags='gala lyx saga',rank=1)),
+ ('Violdrömmen','','heart','none','bigball',dict(sheer=True,fx=('snorning','fallvolang'),col='#8d6be0',shc='#c7b3ff',trim='#e4d9ff',tags='gala saga romantisk')),
+ ('Scharlakansdrottningen','','deepv','long','ball',dict(fab='velvet',col='#a10f22',fx=('guldbalte',),gem='bada',gc='#ffd98a',tags='gala saga lyx')),
+ ('Pastellregnbågen','','heart','none','bigball',dict(sheer=True,fab='satin',col='#bfe3ff',pat='ombre',pc='#ffb3dc',shc='#fff0fb',gem='gles',gc='#fff',tags='gala saga söt')),
+ ('Silverfén','','square','flutter','ball',dict(sheer=True,fab='sequin',col='#cfd6e6',shc='#eef2ff',tags='gala saga vinter')),
+ ('Svarta rosen','','heart','none','ball',dict(sheer=True,fx=('roshals','roskjol'),fab='satin',col='#18141b',shc='#352c3b',trim='#a3112f',tags='gala gotisk romantisk')),
+ ('Persikoros','','square','puff','ball',dict(sheer=True,fx=('rosmidja',),col='#ffc4a3',shc='#ffe3d3',trim='#ff8b6a',tags='gala romantisk sommar')),
+ ('Azurbalen','','one','none','bigball',dict(sheer=True,fx=('skarp',),col='#2f7fe0',shc='#8fc0ff',tags='gala saga')),
+ ('Brud i spets','','off','long','bigball',dict(sheer=True,col='#fdfaf4',shc='#ffffff',lac='bada',gc='#ffffff',tags='gala brud saga')),
+ ('Bröllopsrosen','','heart','none','mermaid',dict(fx=('slaptyll','rosmidja'),col='#fcf8f2',shc='#ffffff',trim='#f7dfe0',sheer=False,tags='gala brud romantisk')),
+ ('Boho-brud','','v','bell','maxi',dict(fab='lace',col='#fbf5ea',fx=('guldbalte',),tags='brud boho sommar')),
+ ('Vintagebrud','','boat','cap','circle',dict(sheer=True,col='#fffaf2',shc='#ffffff',lac='liv',gc='#ffffff',fx=('parlhals',),tags='brud retro romantisk',y1=.36)),
+ ('Vintervigsel','','v','long','trumpet',dict(col='#f7f5f2',fx=('fjaderfall',),trim='#ffffff',gem='liv',gc='#ffffff',tags='brud vinter gala')),
+ ('Prinsessbruden','','square','bigpuff','bigball',dict(sheer=True,fx=('skarp','parlhals'),col='#ffffff',shc='#ffffff',gem='fall',gc='#ffffff',tags='brud saga gala',rank=2)),
+]:
+    D(a[0],*a[2:5],**{'fab':'satin',**a[5]})
+for n,neck,sl,kind,k in [
+ ('Rubinsjöjungfrun','heart','none','mermaid',dict(fab='satin',col='#c20a34',gem='bada',gc='#ffb3c4',fx=('skortbak',),tags='gala lyx')),
+ ('Pärlsjöjungfrun','v','none','mermaid',dict(st=dict(x=.09,w=.02),col='#bfe6df',gem='allt',gc='#ffffff',fx=('fallvolang',),trim='#e4fff9',tags='gala strand saga')),
+ ('Fjäderdivan','deepv','long','slit',dict(col='#f7f1ea',fx=('fjaderfall',),trim='#ffffff',gem='liv',gc='#ffe9b8',tags='gala lyx party')),
+ ('Operanatt','off','none','trumpet',dict(fab='velvet',col='#0f3b36',fx=('axelvolang',),trim='#caa24e',gem='gles',gc='#e9cf8a',tags='gala lyx retro')),
+ ('Oscarsnatt','one','none','slit',dict(col='#f2cf63',fx=('slap',),trim='#f7dd8c',tags='gala lyx party',rank=1)),
+ ('Röd rosett','straight','none','column',dict(col='#cc1230',fx=('stornbow',),tags='gala lyx romantisk')),
+ ('Svartvit diva','heart','none','mermaid',dict(fab='velvet',col='#111113',fx=('dubbelvolang',),trim='#ffffff',tags='gala lyx retro')),
+ ('Kristallregn','halter','none','column',dict(fab='satin',col='#cfd8ea',gem='allt',gc='#ffffff',tags='gala futur lyx')),
+ ('Champagnefjäder','heart','none','slit',dict(col='#e8cfa8',fx=('fjaderbyst',),trim='#fff1d9',gem='fall',gc='#fff3d6',tags='gala lyx party')),
+ ('Orientalisk pärla','mock','cap','slit',dict(fab='brocade',col='#b3122a',pat='brocade',pc='#e6b84f',trim='#e6b84f',fx=('parlhals',),tags='gala lyx saga')),
+ ('Lagunen','one','none','maxi',dict(fab='chiffon',col='#35c4c0',pat='ombre',pc='#1c4fa0',fx=('guldbalte',),tags='strand gala sommar')),
+ ('Skymningsljus','v','flutter','maxi',dict(fab='chiffon',col='#ffb27a',pat='ombre',pc='#7a3fa8',gem='gles',gc='#fff1c9',tags='gala sommar romantisk')),
+ ('Aubergine','square','long','column',dict(fab='velvet',col='#3c1238',gem='liv',gc='#e9b3ff',tags='gala vinter lyx')),
+ ('Bronsormen','halter','none','trumpet',dict(fab='sequin',col='#8a4a22',tags='gala lyx rock')),
+ ('Rosékvarts','off','cap','mermaid',dict(fab='satin',col='#f0b8c0',lac='bada',gc='#ffe9ec',tags='gala romantisk')),
+ ('Vit fjäder','straight','none','column',dict(col='#ffffff',fx=('fjaderbyst','fjaderfall'),trim='#ffffff',tags='gala brud lyx')),
+ ('Blå safir','v','none','mermaid',dict(st=dict(x=.09,w=.024),fab='velvet',col='#0d2d8f',gem='fall',gc='#a9c8ff',tags='gala lyx vinter')),
+ ('Neonsirenen','heart','none','trumpet',dict(fab='latex',col='#ff2f92',tags='party futur y2k gala')),
+ ('Champagnetornet','straight','none',(([.86,.62,.38,.08],.16),dict(amp=.010,n=16)),dict(st=dict(x=.085,r=.003),col='#f0dcbb',tags='gala party lyx')),
+ ('Flamencon','v','flutter',(([.70,.46,.22,.03],.34),dict(amp=.016,n=15)),dict(col='#d3122c',pat='dots',pc='#ffffff',fab='cotton',tags='party retro romantisk')),
+ ('Tyllsagan','heart','none',(([.80,.55,.28,.04],.40),dict(amp=.014,n=18)),dict(col='#ffd5e6',gem='liv',gc='#ffffff',fx=('skarp',),trim='#ff9cc6',tags='gala saga söt')),
+ ('Fjäderboa-mini','halter','none','bodycon',dict(fab='sequin',col='#22d0c4',fx=('fjaderfall',),trim='#b8fff8',tags='party y2k')),
+ ('Rosmini','heart','none','bubble',dict(col='#ff6f9f',fx=('roshals',),trim='#ffd0df',tags='party söt romantisk')),
+ ('Svart rosmini','straight','none','skater',dict(st=dict(x=.085,r=.003),fab='velvet',col='#141216',fx=('rosmidja',),trim='#d01c45',tags='party gotisk romantisk')),
+ ('Fransdansen','heart','none','bodycon',dict(st=dict(x=.08,r=.003),col='#e81b4f',trim='#ff5c80',fx=('fransar',),tags='party retro')),
+ ('Silverfransar','straight','none','mini',dict(st=dict(x=.08,r=.003),fab='sequin',col='#c9cfdb',trim='#eef1f7',fx=('fransar',),tags='party y2k futur')),
+ ('Kristallmini','square','long','mini',dict(col='#17161c',gem='allt',gc='#ffffff',tags='party lyx')),
+ ('Tyllrosett','straight','none','tutu',dict(sheer=True,fx=('stornbow',),col='#ff5fa2',shc='#ffb7d6',tags='party söt y2k')),
+ ('Glittertutu','heart','none','tutu',dict(sheer=True,fab='sequin',col='#b48cff',shc='#e2d3ff',gem='gles',gc='#ffffff',tags='party saga söt')),
+ ('Balettdrömmen','scoop','none','tutu',dict(sheer=True,col='#ffe1e8',shc='#fff0f4',lac='liv',gc='#ffffff',tags='söt saga sport')),
+ ('Korsettmini','heart','none','skater',dict(fx=('snorning','stang'),col='#6b1530',trim='#e6b0bf',tags='party gotisk romantisk')),
+ ('Skörtklänningen','square','none','pencil',dict(st=dict(x=.09,w=.03),fx=('skort',),fab='crepe',col='#f04f6e',tags='kontor party lyx')),
+ ('Svart skört','heart','none','bodycon',dict(fx=('skortbak',),fab='crepe',col='#131316',tags='party lyx')),
+ ('Volanghals','off','none','bodycon',dict(fx=('dubbelvolang',),fab='crepe',col='#ffd23f',tags='party sommar')),
+ ('Puffmini','square','bigpuff','mini',dict(col='#5fd0ff',tags='party söt y2k')),
+ ('Leopardmini','v','long','bodycon',dict(fab='jersey',col='#d3a262',pat='leopard',pc='#24170d',tags='party rock y2k')),
+ ('Zebramini','one','none','mini',dict(col='#ffffff',pat='zebra',pc='#141416',tags='party y2k rock')),
+ ('Galaxklänningen','v','flutter','skater',dict(col='#3a1f8a',pat='galaxy',pc='#e04fd0',gem='gles',gc='#ffffff',tags='party futur saga')),
+ ('Stjärnglans','heart','none','circle',dict(sheer=True,col='#22306f',shc='#6d7fe0',pat='stars',pc='#ffe08a',tags='party saga')),
+ ('Spetscocktail','boat','three','skater',dict(col='#8c1d4a',lac='bada',gc='#ffb7cf',tags='party romantisk')),
+ ('Svart spets','heart','long','bodycon',dict(col='#6b5348',lac='allt',gc='#121114',tags='party gotisk lyx')),
+ ('Rosenträdgård midi','square','puff','midi',dict(fab='cotton',col='#fff3f0',pat='roses',pc='#e0567a',tags='sommar romantisk')),
+ ('Körsbärsklänningen','heart','none','circle',dict(st=dict(x=.09,w=.03),fab='cotton',col='#fff8f0',pat='cherry',pc='#d3122f',belt_=.03,trim='#d3122f',tags='retro sommar söt')),
+ ('Lila äng','v','flutter','maxi',dict(fab='chiffon',col='#efe4ff',pat='flower',pc='#8a5fd0',tags='sommar boho romantisk')),
+ ('Trädgårdsfesten','square','cap','circle',dict(fab='cotton',col='#e6f4d8',pat='roses',pc='#ff8fa8',bow_=.06,trim='#ff8fa8',tags='sommar romantisk söt')),
+ ('Rivieran','halter','none','circle',dict(fab='cotton',col='#ffffff',pat='wide',pc='#2a6fd0',belt_=.035,trim='#d3122f',tags='strand sommar retro')),
+ ('Capri','off','cap','midi',dict(fab='cotton',col='#fff1c7',pat='tropic',pc='#ff7a4a',tags='strand sommar')),
+ ('Tropisk volang','off','flutter',(([.84,.64,.42],.24),dict(amp=.012,n=12)),dict(fab='cotton',col='#0fa08d',pat='tropic',pc='#ffd15c',tags='strand sommar party')),
+ ('Stranddans','v','none','hanky',dict(st=dict(x=.09,r=.003),fab='chiffon',col='#ffffff',lac='liv',gc='#ffe9c9',tags='strand boho sommar')),
+ ('Havsvågen','straight','none','highlow',dict(st=dict(x=.085,r=.003),fab='chiffon',col='#bdeaf5',pat='ombre',pc='#1f78b8',tags='strand sommar romantisk')),
+ ('Rutig picknickmidi','heart','puff','midi',dict(fab='cotton',col='#ffffff',pat='gingham',pc='#4f86d8',tags='sommar söt retro')),
+ ('Denimmini','heart','none','aline',dict(st=dict(x=.09,w=.03),fab='denim',col='#2f4e7f',fx=('guldbalte',),tags='vardag y2k rock')),
+ ('T-shirtklänning','crew','elbow','aline',dict(fab='jersey',col='#d9dce3',tags='vardag sport')),
+ ('Pikéklänning','crew','short','pleat',dict(fab='jersey',col='#0f5f46',belt_=.022,trim='#ffffff',tags='sport vardag')),
+ ('Stickad volang','crew','long','skater',dict(fab='knit',col='#e9b7c5',tags='vinter söt vardag')),
+ ('Kabelstickad mini','polo','long','bodycon',dict(fab='cable',col='#f4eee2',tags='vinter vardag lyx',y1=.60)),
+ ('Tweeddröm','crew','short','aline',dict(fab='tweed',col='#f6d5de',belt_=.028,trim='#17161a',fx=('parlhals',),tags='kontor lyx retro')),
+ ('Svart kontor','v','three','pencil',dict(fab='crepe',col='#17171b',fx=('guldbalte',),tags='kontor lyx')),
+ ('Pepitaklänning','square','cap','pencil',dict(fab='tweed',col='#ffffff',pat='hounds',pc='#17171b',belt_=.03,trim='#c2122f',tags='kontor retro')),
+ ('Omlott','v','three','midi',dict(fab='jersey',col='#1f7a62',belt_=.03,bow_=.04,tags='kontor vardag romantisk')),
+ ('Prickig retro','v','short','circle',dict(fab='cotton',col='#1a2a5c',pat='dots',pc='#ffffff',belt_=.035,trim='#e0314f',tags='retro party')),
+ ('Vampyrdrottningen','v','bell','trumpet',dict(fab='velvet',col='#1a0f16',fx=('slap','snorning'),trim='#7d0f22',tags='gotisk saga gala',rank=1)),
+ ('Spindelväv','mock','long','highlow',dict(col='#141217',lac='allt',gc='#5d5566',fx=('snorning',),tags='gotisk rock')),
+ ('Skogsfén','heart','none','hanky',dict(sheer=True,fab='chiffon',col='#7fc26a',shc='#d3f0b8',fx=('roshals',),trim='#ffd36b',tags='saga sommar boho')),
+ ('Vattenandens klänning','off','flutter','hanky',dict(sheer=True,fab='chiffon',col='#4fb8d8',shc='#c4f1ff',gem='liv',gc='#e4fbff',tags='saga strand')),
+ ('Eldfågeln','heart','none','highlow',dict(fab='satin',col='#ff9a1f',pat='ombre',pc='#c4102a',fx=('fjaderbyst',),trim='#ff5a1f',tags='saga party gala')),
+ ('Påfågeln','v','none','mermaid',dict(st=dict(x=.09,w=.02),fab='sequin',col='#0f8f7a',fx=('fjaderfall',),trim='#1d4fd0',tags='saga gala lyx')),
+ ('Renässansdamen','square','juliet','ball',dict(fab='brocade',col='#1e4a3a',pat='brocade',pc='#d2ab52',trim='#d2ab52',fx=('snorning','parlhals'),tags='saga retro gala')),
+ ('Rokoko','square','three','bigball',dict(fab='brocade',col='#f3c6d0',pat='brocade',pc='#ffffff',trim='#ff9ab5',fx=('stornbow','fallvolang'),tags='saga retro gala')),
+ ('Hologram','mock','long','bodycon',dict(fab='latex',col='#9fe8ff',gem='gles',gc='#ff9ff0',tags='futur party y2k')),
+ ('Krom','halter','none','mermaid',dict(fab='latex',col='#dfe4ee',tags='futur gala')),
+ ('Cybermini','mock','none','mini',dict(fab='latex',col='#17171f',belt_=.035,trim='#3dffb0',tags='futur rock party')),
+]:
+    D(n,neck,sl,kind,**{'fab':'satin','trim':k.get('col'),**k})
+# äldre klänningar får broderier och detaljer
+for n,k in {'Midnattsbalen':dict(gem='fall',gc='#dfe6ff'),'Askungen':dict(gem='fall',gc='#ffffff'),'Smaragddrottningen':dict(gem='liv',gc='#f0d58c'),'Snödrottningen':dict(gem='bada',gc='#ffffff'),'Svarta svanen':dict(gem='fall',gc='#b9b3d6'),'Vita svanen':dict(lac='fall',gc='#ffffff'),'Lavendelprinsessan':dict(lac='bada',gc='#f2eaff'),'Brudklänningen':dict(gem='fall',gc='#ffffff',fab='satin',lac='bada'),'Klassisk brud':dict(gem='liv',gc='#ffffff'),'Röda mattan':dict(gem='liv',gc='#ffb0be'),'Hovdansen':dict(gem='liv',gc='#f5d98d'),'Vinröd sammet':dict(gem='gles',gc='#f3c2cf'),'Mörk ros':dict(fab='satin',lac='allt',gc='#4c3a44'),'Svart elegans':dict(gem='liv',gc='#e8ecff'),'Tyllmolnet':dict(gem='fall',gc='#ffffff'),'Sammetsnatt':dict(gem='gles',gc='#d9c9ff'),'Plommonviol':dict(lac='bada',gc='#c79ad0'),'Hög och låg':dict(gem='fall',gc='#eadcff'),'Grekisk gudinna':dict(gem='liv',gc='#f0d080'),'Medeltidsdamen':dict(lac='bada',gc='#d9b25c'),'Havsbris':dict(gem='liv',gc='#eafaff')}.items():
+    for c in C:
+        if c and c['name']==n:c.update(k)
 # --- toppar
 X=lambda n,fn,fab,col,tags,**k:add('top',n,fn,fab,col,tags,**k)
 fr=lambda d:d.J['neck_01'][1]
@@ -379,6 +561,71 @@ H_('Randiga strumpor',lambda d:socks(d,.62),'jersey','#17161a','gotisk söt rock
 H_('Svarta strumpbyxor',lambda d:socks(d,d.yw-.03),'sheerleg','#17161a','party gotisk kontor vinter')
 H_('Vita strumpbyxor',lambda d:socks(d,d.yw-.03),'jersey','#fbfaf7','söt saga vinter')
 H_('Glitterstrumpbyxor',lambda d:socks(d,d.yw-.03),'sequin','#c9a7d8','party y2k saga')
+# --- fler toppar
+tx=lambda *f:[(lambda m,f=f_:f(m)) for f_ in f]
+def TB(n,neck,sl,fab,col,tags,fx=(),st=None,yb=.05,**k):X(n,lambda d:B(d,neck=neck,sl=sl,st=st,ybot=d.yw-yb,x=[(lambda m,q=q:FX[q](d,m,m)) for q in fx]),fab,col,tags,**k)
+TB('Rosbustier','heart','none','satin','#f3a9bd','romantisk party söt',('roshals',),trim='#e0446c')
+TB('Fjäderbustier','heart','none','satin','#ffffff','party lyx gala',('fjaderbyst',),trim='#ffffff',gem='liv',gc='#ffffff')
+TB('Kristallbustier','heart','none','satin','#c9d3ee','party lyx gala',('stang',),gem='liv',gc='#ffffff')
+TB('Rubinkorsett','heart','none','velvet','#8f0f2a','gotisk party romantisk',('snorning','stang'),trim='#e8b1bd')
+TB('Spetskorsett','straight','none','satin','#f2d9c8','romantisk brud party',('stang',),lac='allt',gc='#ffffff')
+TB('Denimkorsett','heart','none','denim','#5a7fae','y2k vardag rock',('snorning',),trim='#ffffff')
+TB('Rosettopp','straight','none','satin','#ff7fb4','söt party y2k',('stornbow',))
+TB('Volangtopp','off','none','cotton','#fff','sommar romantisk boho',('dubbelvolang',))
+TB('Skörttopp','square','cap','crepe','#17171b','kontor party lyx',('skort',),yb=.0)
+TB('Skörtkorsett','heart','none','satin','#d9b7f2','party romantisk saga',('skort','snorning'),yb=.0,trim='#ffffff')
+TB('Sammetstopp','square','long','velvet','#0f4a3e','vinter gotisk lyx')
+TB('Spetsblus','mock','bishop','satin','#fff','romantisk retro kontor',lac='allt',gc='#f4e9d8')
+TB('Sagoblus','off','bigpuff','cotton','#fffaf0','saga boho romantisk',('snorning',),trim='#a8703a')
+TB('Glitterhalter','halter','none','sequin','#ff5fa8','party y2k')
+TB('Regnbågstopp','scoop','none','jersey','#ffe27a','y2k söt sommar',pat='ombre',pc='#ff6fb8')
+TB('Galaxtopp','crew','cap','jersey','#2a1f6e','futur y2k',pat='galaxy',pc='#e052c6')
+TB('Leopardtopp','v','long','jersey','#d3a262','rock party',pat='leopard',pc='#24170d')
+TB('Zebratopp','one','none','jersey','#ffffff','rock party y2k',pat='zebra',pc='#17171a')
+TB('Sidenbandeau','straight','none','satin','#e9c36b','sommar strand party',yb=-.08)
+TB('Körsbärstopp','heart','cap','cotton','#fff8f2','retro söt sommar',pat='cherry',pc='#d3122f')
+TB('Rosentopp','square','puff','cotton','#fff0f2','romantisk sommar',pat='roses',pc='#e0567a')
+TB('Romantisk volang','v','flutter','chiffon','#f7c7d6','romantisk sommar',('axelvolang',))
+TB('Pärltopp','boat','three','knit','#f3e8dc','lyx kontor romantisk',('parlhals',),gem='gles',gc='#ffffff')
+TB('Kromtopp','halter','none','latex','#d9dfeb','futur party')
+TB('Brokadtopp','square','juliet','brocade','#26407f','saga retro',('parlhals',),pat='brocade',pc='#d9b45c')
+# --- fler kjolar
+def SK(n,kind,fab,col,tags,fx=(),shr=False,kw={},**k):K_(n,lambda d:S(d,kind,sheer=bool(shr),x=[(lambda m,q=q:FX[q](d,m,m)) for q in fx],**kw),fab,col,tags,sheer=shr or None,**k)
+SK('Prinsesskjol','bigball','satin','#ffc2dc','saga gala söt',shr='#ffe3ef',gem='fall',gc='#ffffff')
+SK('Midnattskjol','ball','satin','#18205a','saga gala',shr='#5f6fd0',gem='fall',gc='#dfe6ff')
+SK('Vit tyllkjol','ball','satin','#ffffff','brud saga gala',shr='#ffffff',lac='bada',gc='#ffffff')
+SK('Fjäderkjol','mini','satin','#ffffff','party lyx',('fjaderfall',),trim='#ffffff')
+SK('Svart fjäderkjol','mini','sequin','#1b1a20','party gotisk',('fjaderfall',),trim='#2a2730')
+SK('Franskjol','mini','satin','#c79a3f','party retro',('fransar',),trim='#ecc96a')
+SK('Roskjol','circle','satin','#f8b6c8','romantisk söt',('fallvolang',),trim='#ffffff')
+SK('Glitterkjol','skater','sequin','#e6b24a','party y2k')
+SK('Silverplissé','pleat','latex','#d9dee8','futur party')
+SK('Rosa jeanskjol','aline','denim','#f2a3c0','y2k söt',kw=dict(y1=.66,flare=.15))
+SK('Vit jeanskjol','aline','denim','#f7f6f2','sommar vardag',kw=dict(y1=.66,flare=.15))
+SK('Sammetskjol','skater','velvet','#5b1030','vinter gotisk',gem='gles',gc='#ffc3d0')
+SK('Spetskjol','midi','satin','#e8cdb8','romantisk lyx',lac='allt',gc='#ffffff')
+SK('Regnbågskjol','circle','satin','#7fd4ff','söt party',pat='ombre',pc='#ff7fc4',shr='#ffffff')
+SK('Tropisk omlott','hanky','chiffon','#0f8f8a','strand sommar',pat='tropic',pc='#ffcf5c')
+SK('Blommig maxi','maxi','chiffon','#fff3ea','sommar boho romantisk',pat='roses',pc='#e8708c')
+SK('Rutig vinterkjol','midi','wool','#2a4a3a','vinter retro kontor',pat='tartan',pc='#b32a38')
+SK('Zebrakjol','mini','satin','#ffffff','rock party',pat='zebra',pc='#141416')
+SK('Galaxkjol','skater','satin','#30207a','futur party',pat='galaxy',pc='#e052c6',gem='gles',gc='#ffffff')
+SK('Läderplissé','pleat','leather','#6d1626','rock gotisk')
+SK('Hjärtkjol','circle','cotton','#fff0f5','söt romantisk',pat='hearts',pc='#ff3f7f')
+SK('Tyllvolang',(([.86,.68,.48],.36),dict(amp=.013,n=16)),'satin','#d8c4ff','söt saga party')
+SK('Sirenkjol','mermaid','satin','#16151a','gala lyx',('fallvolang',),trim='#16151a')
+# --- fler byxor, jackor, skor och strumpor: nya tyger och snitt
+C[:]=[c for c in C if c]
+def clone(src,n,fab=None,col=None,tags=None,**k):
+    c=[q for q in C if q and q['name']==src][0].copy();c.update(name=n,geo=[i for i,q in enumerate(C) if q and q['name']==src][0]);
+    if col:c.update(col=col,trim=col)
+    if fab:c['fab']=fab
+    if tags:c['tags']=tags
+    c.update(k);C.append(c)
+for a in [('Skinny jeans','Rosa skinny','denim','#ee9dbd','y2k söt'),('Skinny jeans','Vita skinny','denim','#f8f7f3','sommar vardag'),('Vida jeans','Stjärnjeans','denim','#6f8fbd','y2k rock',dict(pat='stars',pc='#ffffff')),('Utsvängda jeans','Hjärtjeans','denim','#8fb0d8','y2k söt retro',dict(pat='hearts',pc='#ff5f98')),('Utsvängda jeans','Sjuttiotalsbyxor','velvet','#a8481f','retro boho'),('Palazzobyxor','Sidenpalazzo','satin','#e9d5b5','lyx gala sommar'),('Palazzobyxor','Tropisk palazzo','chiffon','#0f8f8a','strand sommar',dict(pat='tropic',pc='#ffcf5c')),('Vida kostymbyxor','Vita kostymbyxor','crepe','#fbfaf6','kontor lyx brud'),('Vida kostymbyxor','Glitterbyxor','satin','#17161c','party lyx',dict(gem='allt',gc='#ffffff')),('Skinnbyxor','Röda skinnbyxor','leather','#a8122a','rock party'),('Skinnbyxor','Zebrabyxor','satin','#ffffff','rock y2k',dict(pat='zebra',pc='#17171a')),('Leggings','Galaxleggings','jersey','#2a1f6e','futur sport',dict(pat='galaxy',pc='#e052c6')),('Leggings','Leopardleggings','jersey','#d3a262','rock sport',dict(pat='leopard',pc='#24170d')),('Mjukisbyxor','Rosa mjukis','velvet','#ff9cc4','y2k söt sport'),('Kostymshorts','Tweedshorts','tweed','#f6d5de','kontor lyx retro'),('Kostymshorts','Satinshorts','satin','#e8c79a','party sommar'),
+ ('Kavaj','Vit kavaj','crepe','#fbfaf7','kontor lyx brud'),('Kavaj','Paljettkavaj','sequin','#c9a7ff','party y2k'),('Oversize kavaj','Pepitakavaj','tweed','#ffffff','kontor retro',dict(pat='hounds',pc='#17171b')),('Rosa kavaj','Kristallkavaj','satin','#17161c','party lyx',dict(gem='allt',gc='#ffffff')),('Tweedjacka','Rosa tweedjacka','tweed','#f7bfd2','lyx söt kontor'),('Tweedjacka','Pärljacka','knit','#fbf5ea','lyx romantisk',dict(gem='allt',gc='#fff3e6')),('Skinnjacka','Rosa skinnjacka','leather','#ff7fb0','y2k rock söt'),('Skinnjacka','Röd lackjacka','patent','#d11230','rock party'),('Jeansjacka','Vit jeansjacka','denim','#f4f3ee','sommar vardag'),('Jeansjacka','Glittrig jeansjacka','denim','#5a7fae','y2k party',dict(gem='gles',gc='#ffffff')),('Fluffig festjacka','Rosa fluff','fur','#ff8fc0','party y2k söt'),('Fluffig festjacka','Svart fluff','fur','#1a191d','party gotisk lyx'),('Vit fuskpäls','Leopardpäls','fur','#c9975a','lyx party vinter',dict(pat='leopard',pc='#24170d')),('Vit fuskpäls','Karamellpäls','fur','#b57a45','lyx vinter'),('Kimono','Tropisk kimono','chiffon','#0f7f86','strand boho',dict(pat='tropic',pc='#ffb24a')),('Kimono','Sidenkimono','satin','#c21f3f','lyx boho saga',dict(pat='roses',pc='#ffd0b0')),('Sagocape','Stjärncape','velvet','#1a2160','saga vinter gala',dict(gem='gles',gc='#fff0b8')),('Sagocape','Brudcape','satin','#ffffff','brud saga gala',dict(lac='allt',gc='#ffffff')),('Kort cape','Pälscape','fur','#fbf8f2','lyx vinter gala'),('Trenchcoat','Lacktrench','patent','#17161a','rock futur lyx'),('Ullkappa','Rosa ullkappa','wool','#f4b3c8','söt vinter'),('Stickad kofta','Blomkofta','knit','#fff3e2','söt boho',dict(pat='flower',pc='#e0567a')),
+ ('Svarta pumps','Vita pumps','patent','#ffffff','brud kontor gala'),('Svarta pumps','Rosa pumps','patent','#ff6fa8','party söt'),('Nude pumps','Leopardpumps','suede','#cf9b5c','rock party',dict(pat='leopard',pc='#24170d')),('Guldpumps','Silverpumps','sequin','#cfd5e0','gala party'),('Guldpumps','Smaragdpumps','sequin','#0f8a60','gala lyx'),('Kitten heels','Spetsklackar','satin','#fbf2ea','brud romantisk',dict(lac='allt',gc='#ffffff')),('Mary Janes','Röda Mary Janes','patent','#c1122b','söt retro'),('Rosa platåpumps','Neonplatå','patent','#c8ff2a','y2k futur party'),('Glitterplatå','Rosa glitterplatå','sequin','#ff7fbf','party y2k söt'),('Remsandaletter','Kristallsandaletter','satin','#dfe6f5','gala brud party',dict(gem='allt',gc='#ffffff')),('Svarta sandaletter','Röda sandaletter','satin','#c8102e','gala party'),('Kilklack','Vita kilar','leather','#fbfaf6','sommar strand'),('Ballerinaskor','Glitterballerina','sequin','#f3b8cf','söt saga'),('Vita sneakers','Rosa sneakers','leather','#ffb0cc','söt vardag sport'),('Höga sneakers','Glittersneakers','sequin','#a88cff','y2k party'),('Stilettstövlar','Röda stilettstövlar','patent','#b50f28','party rock'),('Overknees','Glitteroverknees','sequin','#c9cfdd','party futur'),('Vita go go-stövlar','Rosa go go-stövlar','patent','#ff8fc0','retro y2k'),('Cowboyboots','Vita cowboyboots','leather','#fbf8f2','boho y2k'),('Cowboyboots','Rosa cowboyboots','leather','#ff8fbf','y2k söt'),
+ ('Knästrumpor','Svarta knästrumpor','rib','#17161a','gotisk rock'),('Randiga strumpor','Rosa ränder','jersey','#ff9cc4','söt y2k',dict(pat='wide',pc='#ffffff')),('Randiga strumpor','Rutiga strumpor','jersey','#a32834','rock retro',dict(pat='tartan',pc='#17252b')),('Vita strumpbyxor','Prickiga strumpbyxor','jersey','#17161a','retro söt',dict(pat='dots',pc='#ffffff')),('Vita strumpbyxor','Rosa strumpbyxor','jersey','#ff9fc6','söt party'),('Glitterstrumpbyxor','Silverstrumpbyxor','sequin','#d5dae4','party futur')]:clone(*a[:5],**(a[5] if len(a)>5 else {}))
 C[:]=[c for c in C if c]
 if __name__=='__main__':
     from collections import Counter;print(len(C),Counter(c['cat'] for c in C),'m',sum(c['m'] for c in C));n=[c['name'] for c in C];print([x for x in n if n.count(x)>1])
